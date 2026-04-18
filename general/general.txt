@@ -1,0 +1,13 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+  
+    double x = 3.14159265359;
+    cout << fixed << setprecision(2) << "x with 2 decimals: " << x << "\n";
+
+    return 0;
+}

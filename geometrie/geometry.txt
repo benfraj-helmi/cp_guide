@@ -1,0 +1,150 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Point {
+    long long x, y;
+    Point(long long x=0, long long y=0) : x(x), y(y) {}
+
+    Point operator+(const Point &p) const { return {x+p.x, y+p.y}; }
+    Point operator-(const Point &p) const { return {x-p.x, y-p.y}; }
+    Point operator*(long long k) const { return {x*k, y*k}; }
+    bool operator<(const Point &p) const { return tie(x,y) < tie(p.x,p.y); }
+    bool operator==(const Point &p) const { return x==p.x && y==p.y; }
+};
+
+// ---------------------- Vector Operations ----------------------
+long long dot(Point a, Point b) { return a.x*b.x + a.y*b.y; }
+long long cross(Point a, Point b) { return a.x*b.y - a.y*b.x; }
+long long norm2(Point a) { return a.x*a.x + a.y*a.y; }
+double dist(Point a, Point b) { return sqrt((double)norm2(a-b)); }
+
+// ---------------------- Orientation ----------------------
+long long orientation(Point a, Point b, Point c) {
+    // >0: counter-clockwise, <0: clockwise, =0: collinear
+    return cross(b - a, c - a);
+}
+
+// ---------------------- Segment / Line ----------------------
+bool onSegment(Point a, Point b, Point p) {
+    return orientation(a,b,p) == 0 &&
+           min(a.x,b.x) <= p.x && p.x <= max(a.x,b.x) &&
+           min(a.y,b.y) <= p.y && p.y <= max(a.y,b.y);
+}
+
+// Check if segments [a,b] and [c,d] intersect
+bool segmentsIntersect(Point a, Point b, Point c, Point d) {
+    long long o1 = orientation(a,b,c);
+    long long o2 = orientation(a,b,d);
+    long long o3 = orientation(c,d,a);
+    long long o4 = orientation(c,d,b);
+
+    if(o1*o2 < 0 && o3*o4 < 0) return true; // proper intersection
+    // check endpoints
+    if(onSegment(a,b,c) || onSegment(a,b,d) || onSegment(c,d,a) || onSegment(c,d,b)) return true;
+    return false;
+}
+
+// ---------------------- Polygon ----------------------
+long long polygonArea2(const vector<Point> &poly) {
+    // returns 2*area (can be negative if clockwise)
+    long long area = 0;
+    int n = poly.size();
+    for(int i=0;i<n;i++)
+        area += cross(poly[i], poly[(i+1)%n]);
+    return area;
+}
+
+double polygonArea(const vector<Point> &poly) {
+    return abs(polygonArea2(poly)) / 2.0;
+}
+
+// ---------------------- Convex Hull (Monotone Chain) ----------------------
+vector<Point> convexHull(vector<Point> pts) {
+    sort(pts.begin(), pts.end());
+    int n = pts.size();
+    if(n <= 1) return pts;
+    vector<Point> lower, upper;
+    for(auto p : pts) {
+        while(lower.size() >= 2 && orientation(lower[lower.size()-2], lower.back(), p) <= 0)
+            lower.pop_back();
+        lower.push_back(p);
+    }
+    reverse(pts.begin(), pts.end());
+    for(auto p : pts) {
+        while(upper.size() >= 2 && orientation(upper[upper.size()-2], upper.back(), p) <= 0)
+            upper.pop_back();
+        upper.push_back(p);
+    }
+    lower.pop_back(); upper.pop_back();
+    lower.insert(lower.end(), upper.begin(), upper.end());
+    return lower;
+
+// ---------------------- Trigonometry ----------------------
+
+// Angle of vector AB w.r.t x-axis [-pi, pi]
+double angle(Point a, Point b) {
+    return atan2(b.y-a.y, b.x-a.x);
+}
+
+// Angle between vectors u and v [0, pi]
+double angleBetween(Point u, Point v) {
+    double cosTheta = dot(u,v) / (sqrt(norm2(u)) * sqrt(norm2(v)));
+    return acos(max(-1.0, min(1.0, cosTheta))); // clamp for precision
+}
+
+// Rotate point p around origin by theta radians
+Point rotate(Point p, double theta) {
+    double x = p.x * cos(theta) - p.y * sin(theta);
+    double y = p.x * sin(theta) + p.y * cos(theta);
+    return {x, y};
+}
+Point rotateAround(Point p, Point o, double theta) {
+    double x = p.x - o.x;
+    double y = p.y - o.y;
+
+    double xr = x * cos(theta) - y * sin(theta);
+    double yr = x * sin(theta) + y * cos(theta);
+
+    return {xr + o.x, yr + o.y};
+}
+
+// Rotate 90° CCW
+Point rot90CCW(Point p) { return {-p.y, p.x}; }
+// Rotate 90° CW
+Point rot90CW(Point p)  { return {p.y, -p.x}; }
+
+// Convert degrees ↔ radians
+double deg2rad(double deg) { return deg * M_PI / 180.0; }
+double rad2deg(double rad) { return rad * 180.0 / M_PI; }
+}
+
+int main() {
+    vector<Point> pts = {{0,0},{1,1},{2,2},{0,2},{2,0},{1,0}};
+    
+    cout << "Orientation of (0,0),(1,1),(2,0): " << orientation({0,0},{1,1},{2,0}) << "\n";
+    cout << "Point (1,0) on segment [(0,0),(2,0)]? " << onSegment({0,0},{2,0},{1,0}) << "\n";
+
+    cout << "Polygon area: " << polygonArea({{0,0},{2,0},{2,2},{0,2}}) << "\n"; // square 4
+
+    auto hull = convexHull(pts);
+    cout << "Convex hull points:\n";
+    for(auto p : hull) cout << "(" << p.x << "," << p.y << ")\n";
+
+    cout << "Segments [(0,0),(2,2)] and [(0,2),(2,0)] intersect? " 
+         << segmentsIntersect({0,0},{2,2},{0,2},{2,0}) << "\n"; // 1 = yes
+    Point A = {0,0}, B = {1,1}, C = {2,0};
+
+    cout << "Orientation A->B->C: " << orientation(A,B,C) << "\n"; // -1 => CW
+    cout << "Distance A->B: " << dist(A,B) << "\n";               // sqrt(2)
+
+    double ang = angle(A,B); // angle AB w.r.t x-axis
+    cout << "Angle of AB: " << rad2deg(ang) << " degrees\n";
+
+    double ang2 = angleBetween(B-A, C-B);
+    cout << "Angle between vectors AB and BC: " << rad2deg(ang2) << " degrees\n";
+
+    Point R = rotate(B, deg2rad(90));
+    cout << "Rotate B 90° CCW around origin: (" << R.x << "," << R.y << ")\n";
+
+    cout << "Rotate B 90° CW using integer rotate: (" << rot90CW(B).x << "," << rot90CW(B).y << ")\n";
+}

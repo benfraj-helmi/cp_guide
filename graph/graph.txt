@@ -1,0 +1,233 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+/*========================
+       GRAPH TEMPLATE
+==========================*/
+
+struct Graph {
+    int n; // number of nodes
+    vector<vector<int>> adj; // adjacency list
+    vector<bool> visited;
+
+    Graph(int _n) {
+        n = _n;
+        adj.resize(n);
+        visited.assign(n, false);
+    }
+
+    void addEdge(int u, int v, bool directed=false) {
+        adj[u].push_back(v);
+        if(!directed) adj[v].push_back(u);
+    }
+
+    void resetVisited() {
+        fill(visited.begin(), visited.end(), false);
+    }
+
+    /*================ BFS =================*/
+    vector<int> bfs(int start) {
+        queue<int> q;
+        vector<int> level(n, -1);
+        q.push(start);
+        visited[start] = true;
+        level[start] = 0;
+
+        while(!q.empty()) {
+            int u = q.front(); q.pop();
+            for(int v : adj[u]) {
+                if(!visited[v]) {
+                    visited[v] = true;
+                    level[v] = level[u] + 1;
+                    q.push(v);
+                }
+            }
+        }
+        return level; // distance from start to all nodes
+    }
+
+    /*================ DFS =================*/
+    void dfsUtil(int u) {
+        visited[u] = true;
+        for(int v : adj[u]) {
+            if(!visited[v]) dfsUtil(v);
+        }
+    }
+
+    void dfs(int start) {
+        resetVisited();
+        dfsUtil(start);
+    }
+
+    /*================ CONNECTED COMPONENTS (UNDIRECTED) =================*/
+    int countComponents() {
+        resetVisited();
+        int comp = 0;
+        for(int i=0; i<n; i++) {
+            if(!visited[i]) {
+                dfsUtil(i);
+                comp++;
+            }
+        }
+        return comp;
+    }
+
+    /*================ BIPARTITE CHECK =================*/
+    bool isBipartite() {
+        vector<int> color(n, -1); // -1 = uncolored
+        resetVisited();
+
+        for(int i=0; i<n; i++) {
+            if(color[i] == -1) {
+                queue<int> q;
+                q.push(i);
+                color[i] = 0;
+
+                while(!q.empty()) {
+                    int u = q.front(); q.pop();
+                    for(int v : adj[u]) {
+                        if(color[v] == -1) {
+                            color[v] = color[u]^1;
+                            q.push(v);
+                        } else if(color[v] == color[u]) {
+                            return false; // same color neighbor -> not bipartite
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /*================ CYCLE DETECTION (UNDIRECTED) =================*/
+    bool dfsCycle(int u, int parent) {
+        visited[u] = true;
+        for(int v : adj[u]) {
+            if(!visited[v]) {
+                if(dfsCycle(v,u)) return true;
+            } else if(v != parent) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool hasCycleUndirected() {
+        resetVisited();
+        for(int i=0;i<n;i++)
+            if(!visited[i] && dfsCycle(i,-1)) return true;
+        return false;
+    }
+
+    /*================ CYCLE DETECTION (DIRECTED) =================*/
+    bool dfsCycleDirected(int u, vector<int>& state) {
+        state[u] = 1; // visiting
+        for(int v : adj[u]) {
+            if(state[v] == 0) {
+                if(dfsCycleDirected(v,state)) return true;
+            } else if(state[v] == 1) {
+                return true; // back edge found
+            }
+        }
+        state[u] = 2; // visited
+        return false;
+    }
+
+    bool hasCycleDirected() {
+        vector<int> state(n,0);
+        for(int i=0;i<n;i++)
+            if(state[i]==0 && dfsCycleDirected(i,state)) return true;
+        return false;
+    }
+
+    /*================ TOPOLOGICAL SORT =================*/
+    vector<int> topoSort() {
+        vector<int> indeg(n,0);
+        for(int u=0; u<n; u++)
+            for(int v : adj[u]) indeg[v]++;
+        queue<int> q;
+        for(int i=0;i<n;i++)
+            if(indeg[i]==0) q.push(i);
+        vector<int> order;
+        while(!q.empty()) {
+            int u = q.front(); q.pop();
+            order.push_back(u);
+            for(int v : adj[u]) {
+                indeg[v]--;
+                if(indeg[v]==0) q.push(v);
+            }
+        }
+        if(order.size()<n) return {}; // cycle exists
+        return order;
+    }
+
+    /*================ MINIMUM COLORS TO COLOR GRAPH (GREEDY) =================*/
+    int minColors() {
+        vector<int> res(n,-1);
+        for(int u=0; u<n; u++) {
+            set<int> used;
+            for(int v : adj[u]) if(res[v]!=-1) used.insert(res[v]);
+            int c=0;
+            while(used.count(c)) c++;
+            res[u]=c;
+        }
+        return *max_element(res.begin(),res.end())+1;
+    }
+};
+
+/*================ MAIN EXAMPLES =================*/
+int main() {
+    int n=6;
+    Graph g(n);
+
+    // Adding edges (0-based indexing)
+    g.addEdge(0,1);
+    g.addEdge(0,2);
+    g.addEdge(1,3);
+    g.addEdge(4,5);
+
+    // BFS from node 0
+    vector<int> levels = g.bfs(0);
+    cout << "BFS levels from 0: ";
+    for(int l : levels) cout << l << " ";
+    cout << "\n";
+
+    // DFS
+    g.dfs(0);
+    cout << "Visited after DFS from 0: ";
+    for(int i=0;i<n;i++) cout << g.visited[i] << " ";
+    cout << "\n";
+
+    // Count connected components
+    cout << "Connected components: " << g.countComponents() << "\n";
+
+    // Check bipartite
+    cout << "Graph is bipartite? " << (g.isBipartite()?"Yes":"No") << "\n";
+
+    // Cycle detection undirected
+    cout << "Undirected graph has cycle? " << (g.hasCycleUndirected()?"Yes":"No") << "\n";
+
+    // Minimum colors
+    cout << "Minimum colors to color graph (greedy): " << g.minColors() << "\n";
+
+    // Example directed graph for cycle check
+    Graph dg(4);
+    dg.addEdge(0,1,true);
+    dg.addEdge(1,2,true);
+    dg.addEdge(2,3,true);
+    dg.addEdge(3,1,true);
+    cout << "Directed graph has cycle? " << (dg.hasCycleDirected()?"Yes":"No") << "\n";
+
+    // Topological sort
+    Graph dag(4);
+    dag.addEdge(0,1,true);
+    dag.addEdge(1,2,true);
+    dag.addEdge(0,2,true);
+    dag.addEdge(2,3,true);
+    vector<int> order = dag.topoSort();
+    cout << "Topological sort: ";
+    for(int x : order) cout << x << " ";
+    cout << "\n";
+
+    return 0;
+}

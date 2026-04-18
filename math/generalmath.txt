@@ -1,0 +1,431 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+typedef long double ld;
+
+const ld EPS = 1e-12;
+
+/*========================
+  1. SAFE COMPARISON (FLOAT)
+========================*/
+int cmp(ld a, ld b){
+    if(fabsl(a-b) < EPS) return 0; // equal
+    if(a < b) return -1;
+    return 1;
+}
+
+/*========================
+  2. QUADRATIC EQUATION
+  ax^2 + bx + c = 0
+========================*/
+vector<ld> solveQuadratic(ld a, ld b, ld c){
+    vector<ld> roots;
+
+    if(fabsl(a) < EPS){
+        // linear case: bx + c = 0
+        if(fabsl(b) < EPS) return roots; // no solution
+        roots.push_back(-c/b);
+        return roots;
+    }
+
+    ld delta = b*b - 4*a*c;
+
+    if(delta < -EPS) return roots; // no real roots
+
+    if(fabsl(delta) < EPS){
+        roots.push_back(-b/(2*a));
+    } else {
+        ld d = sqrtl(delta);
+        roots.push_back((-b - d)/(2*a));
+        roots.push_back((-b + d)/(2*a));
+    }
+
+    return roots;
+}
+
+/*========================
+  3. COMPARE a^b and c^d
+  using logarithm
+========================*/
+// Compare a^b and c^d without overflow
+// return:
+// -1 -> a^b < c^d
+//  0 -> equal
+//  1 -> a^b > c^d
+int comparePow(ld a, ld b, ld c, ld d){
+    // compare: b*log(a) vs d*log(c)
+    ld x = b * logl(a);
+    ld y = d * logl(c);
+    return cmp(x,y);
+}
+
+/*========================
+  4. COMPARE x^(y^z) vs (x^y)^z
+========================*/
+int compareCrazy(ld x, ld y, ld z){
+    // x^(y^z) vs (x^y)^z = x^(y*z)
+
+    ld left = powl(y,z) * logl(x);
+    ld right = (y*z) * logl(x);
+
+    return cmp(left,right);
+}
+
+/*========================
+  5. COMPARE MANY EXPRESSIONS
+  Example: a^(b^c) vs (a^b)^c vs a^(c^b)
+========================*/
+ld eval_log_a_pow_b_pow_c(ld a, ld b, ld c){
+    // log(a^(b^c)) = (b^c)*log(a)
+    return powl(b,c) * logl(a);
+}
+
+ld eval_log_a_pow_b_c(ld a, ld b, ld c){
+    // log((a^b)^c) = b*c*log(a)
+    return b*c*logl(a);
+}
+
+/*========================
+  6. SAFE POWER CHECK (LIMITED)
+========================*/
+// compute a^b but stop if exceeds limit
+ld safePow(ld a, ld b, ld limit){
+    ld res = 1;
+    for(int i=0;i<b;i++){
+        res *= a;
+        if(res > limit) return limit;
+    }
+    return res;
+}
+
+/*========================
+  7. GENERAL TRICK FOR COMPARISON
+========================*/
+/*
+To compare:
+A = complicated expression
+B = complicated expression
+
+Steps:
+1. Take log:
+   log(A) vs log(B)
+2. Transform powers:
+   log(x^y) = y*log(x)
+3. Reduce everything to sums/products
+4. Compare using EPS
+*/
+
+/*========================
+  MAIN EXAMPLES
+========================*/
+int main(){
+
+    cout << fixed << setprecision(10);
+
+    /*==== Example 1: Quadratic ====*/
+    cout << "Quadratic: x^2 - 3x + 2 = 0\n";
+    auto roots = solveQuadratic(1,-3,2);
+    for(auto r:roots) cout << r << " ";
+    cout << "\n\n";
+
+    /*==== Example 2: Compare a^b and c^d ====*/
+    cout << "Compare 2^10 and 3^7:\n";
+    int res1 = comparePow(2,10,3,7);
+    if(res1==0) cout << "Equal\n";
+    else if(res1<0) cout << "2^10 < 3^7\n";
+    else cout << "2^10 > 3^7\n";
+
+    cout << "\n";
+
+    /*==== Example 3: Compare x^(y^z) vs (x^y)^z ====*/
+    cout << "Compare x^(y^z) and (x^y)^z for x=2,y=3,z=2:\n";
+    int res2 = compareCrazy(2,3,2);
+    if(res2==0) cout << "Equal\n";
+    else if(res2<0) cout << "x^(y^z) < (x^y)^z\n";
+    else cout << "x^(y^z) > (x^y)^z\n";
+
+    cout << "\n";
+
+    /*==== Example 4: Compare 3 expressions ====*/
+    ld A = eval_log_a_pow_b_pow_c(2,3,2); // log(2^(3^2))
+    ld B = eval_log_a_pow_b_c(2,3,2);     // log((2^3)^2)
+    ld C = eval_log_a_pow_b_pow_c(2,2,3); // log(2^(2^3))
+
+    cout << "Compare 2^(3^2), (2^3)^2, 2^(2^3)\n";
+
+    vector<pair<ld,string>> v;
+    v.push_back({A,"2^(3^2)"});
+    v.push_back({B,"(2^3)^2"});
+    v.push_back({C,"2^(2^3)"});
+
+    sort(v.begin(), v.end());
+
+    for(auto &p:v) cout << p.second << "\n";
+
+    cout << "\n";
+
+    /*==== Example 5: Using logs manually ====*/
+    ld val1 = logl(2) * powl(3,2); // log(2^(3^2))
+    ld val2 = logl(2) * 3 * 2;     // log((2^3)^2)
+
+    cout << "Manual compare:\n";
+    cout << (val1 > val2 ? "First bigger\n" : "Second bigger\n");
+
+    return 0;
+}
+#include <bits/stdc++.h>
+using namespace std;
+
+/*========================
+  DSU (Disjoint Set Union)
+========================*/
+struct DSU {
+    vector<int> parent, sz;
+
+    DSU(int n){
+        parent.resize(n);
+        sz.resize(n,1);
+        iota(parent.begin(), parent.end(), 0);
+    }
+
+    int find(int x){
+        if(parent[x]==x) return x;
+        return parent[x]=find(parent[x]); // path compression
+    }
+
+    void unite(int a,int b){
+        a=find(a);
+        b=find(b);
+        if(a!=b){
+            if(sz[a]<sz[b]) swap(a,b);
+            parent[b]=a;
+            sz[a]+=sz[b];
+        }
+    }
+};
+
+/*========================
+  MAIN SOLUTION TEMPLATE
+========================*/
+int main(){
+
+    int n;
+    cin >> n;
+
+    vector<int> a(n);
+    for(int i=0;i<n;i++) cin >> a[i];
+
+    DSU dsu(n);
+
+    /*========================
+      BUILD CONNECTIONS
+      (CHANGE THIS CONDITION)
+    ========================*/
+
+    // Example condition:
+    // if abs(a[i] - a[j]) <= k → can swap
+    int k;
+    cin >> k;
+
+    for(int i=0;i<n;i++){
+        for(int j=i+1;j<n;j++){
+            if(abs(a[i] - a[j]) <= k){
+                dsu.unite(i,j);
+            }
+        }
+    }
+
+    /*========================
+      GROUP INDICES
+    ========================*/
+    map<int, vector<int>> comp;
+
+    for(int i=0;i<n;i++){
+        int root = dsu.find(i);
+        comp[root].push_back(i);
+    }
+
+    /*========================
+      BUILD ANSWER
+    ========================*/
+    vector<int> res = a;
+
+    for(auto &it : comp){
+        vector<int> indices = it.second;
+        vector<int> values;
+
+        // collect values
+        for(int idx : indices){
+            values.push_back(a[idx]);
+        }
+
+        // sort indices and values
+        sort(indices.begin(), indices.end());
+        sort(values.begin(), values.end());
+
+        // assign smallest values to smallest indices
+        for(int i=0;i<indices.size();i++){
+            res[indices[i]] = values[i];
+        }
+    }
+
+    /*========================
+      OUTPUT
+    ========================*/
+    for(int x:res) cout << x << " ";
+    cout << "\n";
+
+    return 0;
+}
+#include <bits/stdc++.h>
+using namespace std;
+ 
+const int ALPH = 26;
+ 
+struct Node {
+    int next[ALPH];
+    int link;
+    vector<int> out;
+ 
+    Node() {
+        fill(next, next + ALPH, -1);
+        link = -1;
+    }
+};
+ 
+vector<Node> trie(1);
+ 
+// Add pattern with its unique ID
+void add_string(const string &s, int id) {
+    int v = 0;
+    for (char c : s) {
+        int x = c - 'a';
+        if (trie[v].next[x] == -1) {
+            trie[v].next[x] = trie.size();
+            trie.emplace_back();
+        }
+        v = trie[v].next[x];
+    }
+    trie[v].out.push_back(id);
+}
+ 
+// Build failure links
+void build() {
+    queue<int> q;
+    trie[0].link = 0;
+ 
+    for (int c = 0; c < ALPH; c++) {
+        if (trie[0].next[c] != -1) {
+            trie[trie[0].next[c]].link = 0;
+            q.push(trie[0].next[c]);
+        } else {
+            trie[0].next[c] = 0;
+        }
+    }
+ 
+    while (!q.empty()) {
+        int v = q.front(); q.pop();
+ 
+        for (int c = 0; c < ALPH; c++) {
+            if (trie[v].next[c] != -1) {
+                int u = trie[v].next[c];
+                trie[u].link = trie[trie[v].link].next[c];
+ 
+                // merge outputs
+                for (int x : trie[trie[u].link].out)
+                    trie[u].out.push_back(x);
+ 
+                q.push(u);
+            } else {
+                trie[v].next[c] = trie[trie[v].link].next[c];
+            }
+        }
+    }
+}
+ 
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+ 
+    string text;
+    cin >> text;
+ 
+    int k;
+    cin >> k;
+ 
+    vector<string> patterns(k);
+    for (int i = 0; i < k; i++) cin >> patterns[i];
+ 
+    // Step 1: character filter
+    unordered_set<char> exists(text.begin(), text.end());
+ 
+    //  Step 2: deduplicate patterns
+    unordered_map<string, vector<int>> mp;
+    vector<bool> possible(k, true);
+ 
+    for (int i = 0; i < k; i++) {
+        for (char c : patterns[i]) {
+            if (!exists.count(c)) {
+                possible[i] = false;
+                break;
+            }
+        }
+        if (possible[i]) {
+            mp[patterns[i]].push_back(i);
+        }
+    }
+ 
+    // Map unique patterns to IDs
+    unordered_map<string, int> id_map;
+    int id_counter = 0;
+ 
+    for (auto &it : mp) {
+        id_map[it.first] = id_counter++;
+    }
+ 
+    // Build trie using ONLY unique patterns
+    vector<string> unique_patterns(id_counter);
+    for (auto &it : id_map) {
+        unique_patterns[it.second] = it.first;
+        add_string(it.first, it.second);
+    }
+ 
+    build();
+ 
+    //  Step 3: search
+    vector<bool> found_unique(id_counter, false);
+    int v = 0;
+ 
+    for (char c : text) {
+        v = trie[v].next[c - 'a'];
+ 
+        for (int id : trie[v].out) {
+            found_unique[id] = true;
+        }
+    }
+ 
+    //  Step 4: propagate answers
+    vector<bool> ans(k, false);
+ 
+    for (auto &it : mp) {
+        const string &p = it.first;
+        int uid = id_map[p];
+ 
+        if (found_unique[uid]) {
+            for (int idx : it.second) {
+                ans[idx] = true;
+            }
+        }
+    }
+ 
+    // Print results
+    for (int i = 0; i < k; i++) {
+        if (!possible[i]) {
+            cout << "NO\n";
+        } else {
+            cout << (ans[i] ? "YES\n" : "NO\n");
+        }
+    }
+ 
+    return 0;
+}

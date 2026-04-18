@@ -1,0 +1,150 @@
+// STL Cheat Sheet Example
+#include <bits/stdc++.h>
+using namespace std;
+
+// Ordered set for logN queries (with GNU PBDS)
+#include <ext/pb_ds/assoc_container.hpp>
+#include <ext/pb_ds/tree_policy.hpp>
+using namespace __gnu_pbds;
+template<typename T>
+using ordered_set = tree<T, null_type, less<T>, rb_tree_tag, tree_order_statistics_node_update>;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(0);
+
+    // ==========================
+    // VECTOR
+    // ==========================
+    vector<int> v = {1,2,3,4,5};
+
+    // Traverse
+    for(int x : v) cout << x << " ";
+    cout << "\n";
+
+    // Insert
+    v.push_back(6);
+
+    // Delete last
+    v.pop_back();
+
+    // Access
+    cout << v[0] << "\n"; // first element
+
+    // Sort
+    sort(v.begin(), v.end());
+
+    // Reverse
+    reverse(v.begin(), v.end());
+
+    // ==========================
+    // SET
+    // ==========================
+    set<int> s = {1,5,3};
+
+    // Insert
+    s.insert(2); 
+
+    // Delete
+    s.erase(3);
+
+    // Check existence
+    if(s.count(5)) cout << "5 exists\n";
+
+    // Traverse
+    for(int x : s) cout << x << " ";
+    cout << "\n";
+
+    // Lower bound (first >= x)
+    auto it = s.lower_bound(4);
+    if(it != s.end()) cout << *it << "\n";
+
+    // Upper bound (first > x)
+    it = s.upper_bound(4);
+    if(it != s.end()) cout << *it << "\n";
+
+    // ==========================
+    // MAP
+    // ==========================
+    map<string,int> mp;
+    mp["apple"] = 5;
+    mp["banana"] = 2;
+
+    // Insert
+    mp.insert({"orange", 7});
+
+    // Delete
+    mp.erase("banana");
+
+    // Traverse
+    for(auto &[key,value] : mp) cout << key << " -> " << value << "\n";
+
+    // Access
+    cout << mp["apple"] << "\n";
+
+    // ==========================
+    // PRIORITY QUEUE
+    // ==========================
+    // Max-heap (default)
+    priority_queue<int> pq;
+    pq.push(5); pq.push(2); pq.push(8);
+
+    cout << pq.top() << "\n"; // 8
+    pq.pop();
+
+    // Min-heap
+    priority_queue<int, vector<int>, greater<int>> pq_min;
+    pq_min.push(5); pq_min.push(2); pq_min.push(8);
+
+    cout << pq_min.top() << "\n"; // 2
+    pq_min.pop();
+
+    // ==========================
+    // STACK
+    // ==========================
+    stack<int> st;
+    st.push(1);
+    st.push(2);
+    cout << st.top() << "\n"; // 2
+    st.pop();
+
+    // ==========================
+    // QUEUE
+    // ==========================
+    queue<int> q;
+    q.push(1);
+    q.push(2);
+    cout << q.front() << "\n"; // 1
+    cout << q.back() << "\n";  // 2
+    q.pop();
+
+    // ==========================
+    // DEQUE
+    // ==========================
+    deque<int> dq;
+    dq.push_back(1);
+    dq.push_front(2);
+    cout << dq.front() << " " << dq.back() << "\n"; // 2 1
+    dq.pop_front();
+    dq.pop_back();
+
+    // ==========================
+    // ORDERED SET (GNU PBDS)
+    // ==========================
+    ordered_set<int> os;
+    os.insert(1);
+    os.insert(3);
+    os.insert(5);
+    os.insert(7);
+
+    // Number of elements strictly less than x
+    cout << os.order_of_key(5) << "\n"; // 2 (1,3)
+
+    // Number of elements <= x
+    cout << os.order_of_key(6) << "\n"; // 3 (1,3,5)
+
+    // Find by order (0-based)
+    cout << *os.find_by_order(2) << "\n"; // 5
+
+    return 0;
+}

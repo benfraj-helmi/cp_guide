@@ -1,0 +1,152 @@
+#include <bits/stdc++.h>
+using namespace std;
+const long long INF = 1e18;
+
+// ==========================
+// 1. Travelling Salesman Problem (TSP)
+// n villes, cost[i][j] = coût pour aller de i à j
+// On cherche le coût minimal pour visiter toutes les villes et revenir à la ville 0
+// Complexity: O(n*2^n)
+// ==========================
+long long tsp(int n, vector<vector<long long>>& cost) {
+    int FULL = (1<<n)-1;
+    vector<vector<long long>> dp(1<<n, vector<long long>(n, -1));
+
+    function<long long(int,int)> solve = [&](int mask, int pos) {
+        if(mask == FULL) return cost[pos][0]; // toutes les villes visitées, retour à 0
+        if(dp[mask][pos] != -1) return dp[mask][pos];
+
+        long long res = INF;
+        for(int next=0; next<n; next++) {
+            if(!(mask & (1<<next))) { // si la ville n’est pas visitée
+                res = min(res, cost[pos][next] + solve(mask | (1<<next), next));
+            }
+        }
+        return dp[mask][pos] = res;
+    };
+
+    return solve(1,0); // commencer à la ville 0
+}
+
+// ==========================
+// 2. Assignment Problem (Job Assignment)
+// n jobs, n personnes, cost[i][j] = coût personne i fait job j
+// Minimiser le coût total
+// Complexity: O(n*2^n)
+// ==========================
+long long assignmentProblem(int n, vector<vector<long long>>& cost) {
+    int FULL = (1<<n)-1;
+    vector<long long> dp(1<<n, -1);
+
+    function<long long(int)> solve = [&](int mask) {
+        if(mask == FULL) return 0LL; // tous les jobs assignés
+        if(dp[mask]!=-1) return dp[mask];
+
+        long long res = INF;
+        int person = __builtin_popcount(mask); // numéro de la personne à assigner
+        for(int j=0; j<n; j++) {
+            if(!(mask & (1<<j))) {
+                res = min(res, cost[person][j] + solve(mask | (1<<j)));
+            }
+        }
+        return dp[mask] = res;
+    };
+
+    return solve(0);
+}
+
+// ==========================
+// 3. Maximum Weight Independent Set
+// Graphe avec n <= 20 noeuds
+// Chaque noeud a un poids w[i]
+// On choisit un sous-ensemble sans voisins adjacents pour maximiser le poids total
+// Complexity: O(2^n * n) en pratique rapide si n <= 20
+// ==========================
+long long maxIndependentSet(int n, vector<long long>& w, vector<vector<int>>& adj) {
+    int FULL = (1<<n);
+    vector<long long> dp(FULL, -1);
+
+    function<long long(int)> solve = [&](int mask) {
+        if(mask == 0) return 0LL; // plus de noeuds à considérer
+        if(dp[mask]!=-1) return dp[mask];
+
+        long long res = 0;
+        int v = __builtin_ctz(mask); // prendre le premier noeud dans le mask
+        // Cas 1 : on skip v
+        res = solve(mask ^ (1<<v));
+        // Cas 2 : on prend v et on enlève ses voisins
+        int newMask = mask ^ (1<<v);
+        for(int u : adj[v]) newMask &= ~(1<<u);
+        res = max(res, w[v] + solve(newMask));
+
+        return dp[mask] = res;
+    };
+
+    return solve(FULL-1);
+}
+
+// ==========================
+// Main interactif avec exemples
+// ==========================
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cout << "---- Bitmask DP Examples ----\n\n";
+
+    // Exemple 1 : TSP
+    cout << "Exemple 1: TSP\n";
+    int n1 = 4;
+    vector<vector<long long>> cost1 = {
+        {0,10,15,20},
+        {10,0,35,25},
+        {15,35,0,30},
+        {20,25,30,0}
+    };
+    cout << "Input: cost matrix:\n";
+    for(auto &row: cost1){
+        for(auto x: row) cout << x << " ";
+        cout << "\n";
+    }
+    cout << "Output: Minimum cost to visit all cities: " << tsp(n1,cost1) << "\n";
+    cout << "Expected: 80\n\n";
+
+    // Exemple 2 : Assignment problem
+    cout << "Exemple 2: Assignment Problem\n";
+    int n2 = 3;
+    vector<vector<long long>> cost2 = {
+        {9,2,7},
+        {6,4,3},
+        {5,8,1}
+    };
+    cout << "Input: cost matrix:\n";
+    for(auto &row: cost2){
+        for(auto x: row) cout << x << " ";
+        cout << "\n";
+    }
+    cout << "Output: Minimum total cost: " << assignmentProblem(n2,cost2) << "\n";
+    cout << "Expected: 10\n\n";
+
+    // Exemple 3 : Max weight independent set
+    cout << "Exemple 3: Max Weight Independent Set\n";
+    int n3 = 4;
+    vector<long long> w3 = {1,2,3,4};
+    vector<vector<int>> adj3 = {
+        {1},    // 0 connected to 1
+        {0,2},  // 1 connected to 0 and 2
+        {1,3},  // 2 connected to 1 and 3
+        {2}     // 3 connected to 2
+    };
+    cout << "Input: weights: ";
+    for(auto x:w3) cout << x << " ";
+    cout << "\nAdjacency list:\n";
+    for(int i=0;i<n3;i++){
+        cout << i << ": ";
+        for(int x: adj3[i]) cout << x << " ";
+        cout << "\n";
+    }
+    cout << "Output: Maximum weight independent set: " << maxIndependentSet(n3,w3,adj3) << "\n";
+    cout << "Expected: 6\n";
+
+    return 0;
+}

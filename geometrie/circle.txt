@@ -1,0 +1,40 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+// Function that returns the number of integer lattice points
+// inside or on a circle centered at (0,0) with radius r
+long long lattice_points(long long r)
+{
+    long long ans = 1; 
+    // (0,0) is always inside the circle
+
+    long long r2 = r * r; 
+    // store r^2 to avoid recomputing it each iteration
+
+    for(long long x = 1; x <= r; x++)
+    {
+        // For a fixed x, we compute the maximum y such that
+        // x^2 + y^2 <= r^2
+        // => y^2 <= r^2 - x^2
+        // => y <= sqrt(r^2 - x^2)
+
+        long long y = sqrt((long double)(r2 - x*x));
+
+        // For this x, possible y values are from -y to +y
+        // total = 2*y + 1 points
+
+        // Using symmetry:
+        // we count only positive x and multiply the vertical points by 4
+        ans += 4 * y;
+    }
+
+    return ans;
+}
+
+int main()
+{
+    long long r;
+    cin >> r;
+
+    cout << lattice_points(r) << endl;
+}

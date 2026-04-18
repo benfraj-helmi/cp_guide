@@ -1,0 +1,136 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+/*========================
+  GAME THEORY BASICS
+========================*/
+// Game theory in CP is mostly about:
+// - Two players
+// - Perfect information (both know all moves)
+// - Deterministic (no chance)
+// - Normal play: last player to move wins
+
+// Key concept: Impartial games
+// - Both players have the same available moves from a position
+// - Examples: Nim, Take-Away, Coin Turning, Kayles
+// - Opposed to Partisan games (different moves per player)
+
+// Sprague–Grundy Theorem:
+// - Every impartial game is equivalent to a Nim heap of size = Grundy number
+// - XOR of all game positions (Grundy numbers) determines winner
+//   - XOR = 0 -> current player loses
+//   - XOR != 0 -> current player can force a win
+
+/*========================
+  NIM GAME
+========================*/
+// Classic Nim: multiple piles of stones
+// - Players take any number of stones from one pile
+// - First player to take the last stone wins
+
+// Winning strategy:
+// - Compute xor_sum of all piles
+// - If xor_sum != 0: first player wins
+// - If xor_sum == 0: first player loses
+
+bool nimWinning(vector<int> &piles){
+    int xor_sum = 0;
+    for(int x:piles) xor_sum ^= x;
+    return xor_sum != 0;
+}
+
+/*========================
+  GRUNDY NUMBERS TEMPLATE
+========================*/
+// mex = minimum excluded value: smallest non-negative integer not in a set
+int mex(set<int> &s){
+    int m=0;
+    while(s.count(m)) m++;
+    return m;
+}
+
+// Example: Take-Away game (remove 1..k stones from pile)
+int grundyTakeAway(int n, int k){
+    // g[i] = Grundy number for i stones
+    vector<int> g(n+1,0);
+
+    for(int i=1;i<=n;i++){
+        set<int> s;
+        // compute Grundy numbers of all reachable positions
+        for(int move=1;move<=k && move<=i; move++)
+            s.insert(g[i-move]);
+        g[i] = mex(s); // mex gives Grundy number for i
+    }
+
+    // g[n] = Grundy number of starting position
+    return g[n];
+}
+
+/*========================
+  COMBINING GAMES
+========================*/
+// Multiple independent games can be combined
+// - Total Grundy number = XOR of all subgames
+// - If XOR !=0: current player can win
+// - If XOR ==0: current player loses
+bool combinedGameWinning(vector<int> &games){
+    int xor_sum=0;
+    for(int g:games) xor_sum ^= g;
+    return xor_sum !=0;
+}
+
+/*========================
+  EXAMPLES OF GAME TYPES
+========================*/
+// 1. Standard Nim: piles with stones
+// 2. Take-Away: remove 1..k stones
+// 3. Subtraction game: remove stones with allowed set of moves
+// 4. Game on Graph / Tree: compute Grundy numbers recursively
+// 5. Impartial games combined: xor all grundy numbers
+
+/*========================
+  EXAMPLES IN MAIN
+========================*/
+int main(){
+    // Example 1: Standard Nim
+    vector<int> piles={3,4,5};
+    if(nimWinning(piles)) cout<<"First player can win Nim\n";
+    else cout<<"First player loses Nim\n";
+
+    // Example 2: Take-Away game (remove 1..3 stones)
+    int n=10, k=3;
+    cout<<"Grundy of Take-Away game with "<<n<<" stones: "<<grundyTakeAway(n,k)<<"\n";
+
+    // Example 3: Multiple independent games
+    // Suppose we have 4 independent games with Grundy numbers:
+    vector<int> games={1,2,3,0}; // Grundy numbers of subgames
+    if(combinedGameWinning(games)) cout<<"First player can win combined games\n";
+    else cout<<"First player loses combined games\n";
+
+    // Example 4: Game on Tree / Graph (advanced)
+    // Grundy numbers can be computed recursively on tree:
+    // g[u] = xor of g[v] for all children v of u
+    // Use DFS to compute g[u] for root
+    return 0;
+}
+
+/*
+========================
+PROBLEMS TO PRACTICE GAME THEORY
+========================
+1. Nim Game (standard)
+   - SPOJ: Nim Game
+   - Codeforces Div2 D/E problems
+2. Take-Away / Subtraction Game
+   - Compute Grundy numbers
+   - Examples: remove 1..k, remove numbers in set S
+3. Stones on Tree / Graph
+   - Grundy numbers recursively
+   - Example: CF 117E "Nim on Tree"
+4. Sprague–Grundy Theorem
+   - Combine multiple independent games
+   - Example: CF 846D "Nim Multiplication"
+5. Impartial Games
+   - Coin turning games, Chomp, Kayles
+   - Example: SPOJ KAYLES
+*/

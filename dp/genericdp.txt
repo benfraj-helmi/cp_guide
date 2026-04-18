@@ -1,0 +1,158 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+/* 0/1 Knapsack */
+long long knapsack01(int n, int W, vector<int>& w, vector<int>& v){
+    vector<long long> dp(W+1, 0);
+    for(int i = 0; i < n; i++){
+        for(int j = W; j >= w[i]; j--){
+            dp[j] = max(dp[j], dp[j - w[i]] + v[i]);
+        }
+    }
+    return dp[W];
+}
+
+/* Unbounded Knapsack */
+long long knapsackUnbounded(int n, int W, vector<int>& w, vector<int>& v){
+    vector<long long> dp(W+1, 0);
+    for(int i = 0; i < n; i++){
+        for(int j = w[i]; j <= W; j++){
+            dp[j] = max(dp[j], dp[j - w[i]] + v[i]);
+        }
+    }
+    return dp[W];
+}
+
+/* Bounded Knapsack */
+long long knapsackBounded(int n, int W, vector<int>& w, vector<int>& v, vector<int>& cnt){
+    vector<long long> dp(W+1, 0);
+    for(int i = 0; i < n; i++){
+        for(int c = 0; c < cnt[i]; c++){
+            for(int j = W; j >= w[i]; j--){
+                dp[j] = max(dp[j], dp[j - w[i]] + v[i]);
+            }
+        }
+    }
+    return dp[W];
+}
+
+/* Subset Sum (bool) */
+bool subsetSum(vector<int>& a, int sum){
+    vector<int> dp(sum+1, 0);
+    dp[0] = 1;
+    for(int x : a){
+        for(int s = sum; s >= x; s--){
+            dp[s] |= dp[s-x];
+        }
+    }
+    return dp[sum];
+}
+
+/* Count Subsets */
+long long countSubsets(vector<int>& a, int sum){
+    vector<long long> dp(sum+1, 0);
+    dp[0] = 1;
+    for(int x : a){
+        for(int s = sum; s >= x; s--){
+            dp[s] += dp[s-x];
+        }
+    }
+    return dp[sum];
+}
+
+/* Coin Change Ways */
+long long coinWays(vector<int>& coins, int sum){
+    vector<long long> dp(sum+1, 0);
+    dp[0] = 1;
+    for(int c : coins){
+        for(int s = c; s <= sum; s++){
+            dp[s] += dp[s-c];
+        }
+    }
+    return dp[sum];
+}
+
+/* Coin Change Min */
+long long coinMin(vector<int>& coins, int sum){
+    const long long INF = 1e18;
+    vector<long long> dp(sum+1, INF);
+    dp[0] = 0;
+    for(int s = 1; s <= sum; s++){
+        for(int c : coins){
+            if(s >= c)
+                dp[s] = min(dp[s], dp[s-c] + 1);
+        }
+    }
+    return dp[sum];
+}
+
+/* LIS */
+int LIS(vector<int>& a){
+    vector<int> dp;
+    for(int x : a){
+        auto it = lower_bound(dp.begin(), dp.end(), x);
+        if(it == dp.end()) dp.push_back(x);
+        else *it = x;
+    }
+    return dp.size();
+}
+
+/* LCS */
+int LCS(string a, string b){
+    int n = a.size(), m = b.size();
+    vector<vector<long long>> dp(n+1, vector<long long>(m+1, 0));
+    for(int i = 1; i <= n; i++){
+        for(int j = 1; j <= m; j++){
+            if(a[i-1] == b[j-1])
+                dp[i][j] = dp[i-1][j-1] + 1;
+            else
+                dp[i][j] = max(dp[i-1][j], dp[i][j-1]);
+        }
+    }
+    return dp[n][m];
+}
+
+/* Grid Min Path */
+long long minPath(vector<vector<int>>& g){
+    int n = g.size(), m = g[0].size();
+    vector<vector<long long>> dp(n, vector<long long>(m));
+    dp[0][0] = g[0][0];
+    for(int i = 1; i < n; i++) dp[i][0] = dp[i-1][0] + g[i][0];
+    for(int j = 1; j < m; j++) dp[0][j] = dp[0][j-1] + g[0][j];
+    for(int i = 1; i < n; i++){
+        for(int j = 1; j < m; j++){
+            dp[i][j] = min(dp[i-1][j], dp[i][j-1]) + g[i][j];
+        }
+    }
+    return dp[n-1][m-1];
+}
+
+int main(){
+    ios::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    vector<int> w = {1,2,3}, v = {6,10,12};
+    cout << knapsack01(3,5,w,v) << "\n";
+    cout << knapsackUnbounded(3,5,w,v) << "\n";
+
+    vector<int> cnt = {2,1,1};
+    cout << knapsackBounded(3,5,w,v,cnt) << "\n";
+
+    vector<int> a = {3,4,5};
+    cout << subsetSum(a,9) << "\n";
+    cout << countSubsets(a,9) << "\n";
+
+    vector<int> coins = {1,2,5};
+    cout << coinWays(coins,5) << "\n";
+    cout << coinMin(coins,5) << "\n";
+
+    vector<int> arr = {3,1,2,5,4};
+    cout << LIS(arr) << "\n";
+
+    cout << LCS("abcde","ace") << "\n";
+
+    vector<vector<int>> g = {{1,3,1},{1,5,1},{4,2,1}};
+    cout << minPath(g) << "\n";
+
+    return 0;
+}

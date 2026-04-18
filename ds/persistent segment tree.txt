@@ -1,0 +1,62 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Node {
+    long long sum;
+    Node *left, *right;
+    Node(long long s=0, Node* l=nullptr, Node* r=nullptr) : sum(s), left(l), right(r) {}
+};
+
+Node* build(int l, int r) {
+    if(l==r) return new Node();
+    int m=(l+r)/2;
+    return new Node(0, build(l,m), build(m+1,r));
+}
+
+Node* update(Node* prev, int l, int r, int pos, long long val) {
+    if(l==r) return new Node(prev->sum + val);
+    int m=(l+r)/2;
+    if(pos<=m)
+        return new Node(prev->sum+val, update(prev->left,l,m,pos,val), prev->right);
+    else
+        return new Node(prev->sum+val, prev->left, update(prev->right,m+1,r,pos,val));
+}
+
+long long query(Node* u, Node* v, int l, int r, int ql, int qr) {
+    if(ql>r || qr<l) return 0;
+    if(ql<=l && r<=qr) return v->sum - u->sum;
+    int m=(l+r)/2;
+    return query(u->left,v->left,l,m,ql,qr) + query(u->right,v->right,m+1,r,ql,qr);
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(0);
+
+    int n; cin >> n;
+    vector<long long> a(n);
+    vector<long long> vals;
+    for(int i=0;i<n;i++) { cin>>a[i]; vals.push_back(a[i]); }
+
+    // Coordinate compression
+    sort(vals.begin(), vals.end());
+    vals.erase(unique(vals.begin(), vals.end()), vals.end());
+    auto get = [&](long long x){ return lower_bound(vals.begin(), vals.end(), x)-vals.begin()+1; };
+    int N = vals.size();
+
+    // Build persistent segment trees
+    vector<Node*> roots(n+1);
+    roots[0] = build(1,N);
+    for(int i=0;i<n;i++)
+        roots[i+1] = update(roots[i], 1, N, get(a[i]), a[i]);
+
+    int q; cin >> q;
+    while(q--) {
+        int l,r; long long k;
+        cin >> l >> r >> k;
+        l--; r--;
+        int pos = upper_bound(vals.begin(), vals.end(), k)-vals.begin();
+        if(pos==0) { cout << 0 << "\n"; continue; }
+        cout << query(roots[l], roots[r+1], 1, N, 1, pos) << "\n";
+    }
+}

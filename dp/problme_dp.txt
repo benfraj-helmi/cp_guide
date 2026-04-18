@@ -1,0 +1,100 @@
+/*
+Problem Description:
+
+On nous donne un tableau a de taille n et un entier k.
+
+Objectif :
+Diviser le tableau en plusieurs segments consécutifs (groupes)
+de manière à minimiser le nombre de segments tout en respectant
+une contrainte de coût total ≤ k.
+
+Définition du coût :
+Pour chaque segment [l, r], on choisit la médiane m = a[(l+r)/2]
+(après tri du tableau), et on calcule :
+
+    cost = somme |a[i] - m| pour i de l à r
+
+Ce coût représente le minimum nécessaire pour rendre tous les éléments
+du segment égaux à la médiane.
+
+Objectif final :
+Trouver le plus petit nombre de segments j tel que :
+
+    somme des coûts de tous les segments ≤ k
+
+Approche :
+- Trier le tableau
+- Utiliser prefix sum pour calculer rapidement les coûts
+- DP :
+
+    dp[i][j] = coût minimum pour diviser les i premiers éléments en j segments
+
+Transition :
+
+    dp[i][j] = min(dp[p][j-1] + cost(p+1, i))
+
+où p < i
+
+Réponse :
+Le plus petit j tel que dp[n][j] ≤ k
+*/
+#include <bits/stdc++.h>
+using namespace std;
+
+long long cost(vector<long long>&a, vector<long long>&pref,int l,int r){
+    int m=(l+r)/2;
+
+    long long left=a[m]*(m-l+1)-(pref[m]-pref[l-1]);
+    long long right=(pref[r]-pref[m])-a[m]*(r-m);
+
+    return left+right;
+}
+
+int main(){
+    ios::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    int t;
+    cin>>t;
+
+    while(t--){
+        int n;
+        long long k;
+        cin>>n>>k;
+
+        vector<long long>a(n+1),pref(n+1);
+
+        for(int i=1;i<=n;i++) cin>>a[i];
+
+        sort(a.begin()+1,a.end());
+
+        for(int i=1;i<=n;i++)
+            pref[i]=pref[i-1]+a[i];
+
+        const long long INF=4e18;
+
+        vector<vector<long long>> dp(n+1,vector<long long>(n+1,INF));
+
+        dp[0][0]=0;
+
+        for(int i=1;i<=n;i++){
+            for(int j=1;j<=i;j++){
+                for(int p=0;p<i;p++){
+                    dp[i][j]=min(dp[i][j],
+                        dp[p][j-1]+cost(a,pref,p+1,i));
+                }
+            }
+        }
+
+        int ans=n;
+
+        for(int j=1;j<=n;j++){
+            if(dp[n][j]<=k){
+                ans=j;
+                break;
+            }
+        }
+
+        cout<<ans<<"\n";
+    }
+}

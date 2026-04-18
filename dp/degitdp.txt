@@ -1,0 +1,137 @@
+#include <bits/stdc++.h>
+using namespace std;
+const long long INF = 1e18;
+
+// ----------------------
+// 1. Count numbers <= N with sum of digits divisible by k
+// Example: N = 20, k = 5
+// Numbers: 5, 10, 14, 15, 19, 20 → total 6 numbers
+// ----------------------
+long long countNumbersWithDigitSumDivisible(long long N, int k) {
+    string s = to_string(N);
+    int n = s.size();
+    vector<vector<vector<long long>>> dp(n, vector<vector<long long>>(k, vector<long long>(2,-1)));
+
+    function<long long(int,int,int)> solve = [&](int pos,int sum,int tight){
+        if(pos==n) return (sum%k==0 ? 1LL : 0LL); // reached end: check sum
+        if(dp[pos][sum][tight]!=-1) return dp[pos][sum][tight];
+        int limit = tight ? s[pos]-'0' : 9; // digit limit depending on tight
+        long long res = 0;
+        for(int d=0; d<=limit; d++){
+            res += solve(pos+1,(sum+d)%k,tight && (d==limit));
+        }
+        return dp[pos][sum][tight] = res;
+    };
+
+    return solve(0,0,1);
+}
+
+// ----------------------
+// 2. Count numbers <= N without consecutive same digits
+// Example: N = 15
+// Numbers: 0,1,2,...,9,10,12,13,14,15 (11 excluded)
+// ----------------------
+long long countNumbersNoConsecutiveDigits(long long N) {
+    string s = to_string(N);
+    int n = s.size();
+    vector<vector<vector<long long>>> dp(n, vector<vector<long long>>(11, vector<long long>(2,-1)));
+
+    function<long long(int,int,int)> solve = [&](int pos,int last,int tight){
+        if(pos==n) return 1LL; // reached end
+        if(dp[pos][last][tight]!=-1) return dp[pos][last][tight];
+        int limit = tight ? s[pos]-'0' : 9;
+        long long res = 0;
+        for(int d=0; d<=limit; d++){
+            if(d==last) continue; // skip same consecutive
+            res += solve(pos+1,d,tight && (d==limit));
+        }
+        return dp[pos][last][tight] = res;
+    };
+
+    return solve(0,10,1); // 10 = no last digit
+}
+
+// ----------------------
+// 3. Sum of digits of all numbers <= N
+// Example: N = 12 → sum = 0+1+2+...+12 = 78
+// ----------------------
+long long sumOfDigits(long long N) {
+    string s = to_string(N);
+    int n = s.size();
+    vector<vector<vector<long long>>> dp(n, vector<vector<long long>>(200, vector<long long>(2,-1)));
+
+    function<long long(int,int,int)> solve = [&](int pos,int sum,int tight){
+        if(pos==n) return sum*1LL; // return accumulated sum
+        if(dp[pos][sum][tight]!=-1) return dp[pos][sum][tight];
+        int limit = tight ? s[pos]-'0' : 9;
+        long long res = 0;
+        for(int d=0; d<=limit; d++){
+            res += solve(pos+1,sum+d,tight && (d==limit));
+        }
+        return dp[pos][sum][tight] = res;
+    };
+
+    return solve(0,0,1);
+}
+
+// ----------------------
+// 4. Count numbers <= N using only digits in set
+// Example: digits = {1,2}, N = 12
+// Numbers: 1,2,11,12,2 → total 4
+// ----------------------
+long long countNumbersWithDigits(vector<int>& digits,long long N) {
+    string s = to_string(N);
+    int n = s.size();
+    vector<vector<vector<long long>>> dp(n, vector<vector<long long>>(2, vector<long long>(2,-1)));
+
+    function<long long(int,int,int)> solve = [&](int pos,int tight,int started){
+        if(pos==n) return 1LL; // reached end
+        if(dp[pos][tight][started]!=-1) return dp[pos][tight][started];
+        int limit = tight ? s[pos]-'0' : 9;
+        long long res = 0;
+        for(int d : digits){
+            if(!started && d==0) continue; // skip leading zeros
+            if(d>limit) continue; // respect tight limit
+            res += solve(pos+1,tight && (d==limit),1);
+        }
+        if(!started) res += solve(pos+1,0,0); // skip this digit (leading zeros)
+        return dp[pos][tight][started] = res;
+    };
+    return solve(0,1,0);
+}
+
+// ----------------------
+// Main interactif avec exemples clairs
+// ----------------------
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cout << "---- Digit DP Examples ----\n";
+
+    // Exemple 1
+    long long N1 = 20; int k = 5;
+    cout << "Input: N = " << N1 << ", k = " << k << "\n";
+    cout << "Output: " << countNumbersWithDigitSumDivisible(N1,k) 
+         << " numbers with digit sum divisible by k\n\n";
+
+    // Exemple 2
+    long long N2 = 15;
+    cout << "Input: N = " << N2 << "\n";
+    cout << "Output: " << countNumbersNoConsecutiveDigits(N2) 
+         << " numbers without consecutive same digits\n\n";
+
+    // Exemple 3
+    long long N3 = 12;
+    cout << "Input: N = " << N3 << "\n";
+    cout << "Output: " << sumOfDigits(N3) 
+         << " is the sum of digits of all numbers <= N\n\n";
+
+    // Exemple 4
+    long long N4 = 12; vector<int> digits = {1,2};
+    cout << "Input: N = " << N4 << ", digits = {1,2}\n";
+    cout << "Output: " << countNumbersWithDigits(digits,N4) 
+         << " numbers <= N using only given digits\n";
+
+    return 0;
+}

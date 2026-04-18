@@ -1,0 +1,272 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+/*========================
+  Graph Utilities & Templates
+========================*/
+struct Graph {
+    int n; // number of vertices
+    vector<vector<int>> adj;
+
+    Graph(int _n): n(_n), adj(_n) {}
+
+    void addEdge(int u,int v,bool directed=false){
+        adj[u].push_back(v);
+        if(!directed) adj[v].push_back(u);
+    }
+};
+
+/*========================
+  BFS: Shortest Distance, Levels
+========================*/
+vector<int> BFS(Graph &g,int start){
+    vector<int> dist(g.n,-1);
+    queue<int> q;
+    dist[start]=0;
+    q.push(start);
+    while(!q.empty()){
+        int u=q.front(); q.pop();
+        for(int v:g.adj[u]){
+            if(dist[v]==-1){
+                dist[v]=dist[u]+1;
+                q.push(v);
+            }
+        }
+    }
+    return dist; // dist[i] = distance from start to i
+}
+
+/*========================
+  DFS: Connected Components, Topological Sort
+========================*/
+void DFS(int u, vector<vector<int>> &adj, vector<bool> &vis, vector<int> &order){
+    vis[u]=true;
+    for(int v:adj[u]) if(!vis[v]) DFS(v,adj,vis,order);
+    order.push_back(u);
+}
+
+// Detect cycle in directed graph using DFS
+bool dfsCycle(int u, vector<vector<int>> &adj, vector<int> &vis){
+    vis[u]=1; // visiting
+    for(int v:adj[u]){
+        if(vis[v]==1) return true; // back edge
+        if(vis[v]==0 && dfsCycle(v,adj,vis)) return true;
+    }
+    vis[u]=2; // visited
+    return false;
+}
+
+/*========================
+  Bridges and Articulation Points
+========================*/
+int timer;
+void dfsBridges(int u,int p,vector<vector<int>> &adj,vector<int> &tin,vector<int> &low,vector<pair<int,int>> &bridges){
+    tin[u]=low[u]=timer++;
+    for(int v:adj[u]){
+        if(v==p) continue;
+        if(tin[v]==-1){
+            dfsBridges(v,u,adj,tin,low,bridges);
+            low[u]=min(low[u],low[v]);
+            if(low[v]>tin[u]) bridges.push_back({u,v});
+        } else low[u]=min(low[u],tin[v]);
+    }
+}
+
+void dfsAP(int u,int p,vector<vector<int>> &adj,vector<int> &tin,vector<int> &low,vector<bool> &isAP,int root){
+    tin[u]=low[u]=timer++;
+    int children=0;
+    for(int v:adj[u]){
+        if(v==p) continue;
+        if(tin[v]==-1){
+            dfsAP(v,u,adj,tin,low,isAP,root);
+            low[u]=min(low[u],low[v]);
+            if(u!=root && low[v]>=tin[u]) isAP[u]=true;
+            children++;
+        } else low[u]=min(low[u],tin[v]);
+    }
+    if(u==root && children>1) isAP[u]=true;
+}
+
+/*========================
+  Eulerian Path & Circuit
+========================*/
+bool isEulerianCircuit(vector<vector<int>> &adj){
+    for(auto &v:adj) if(v.size()%2) return false;
+    return true;
+}
+
+bool isEulerianPath(vector<vector<int>> &adj){
+    int odd=0;
+    for(auto &v:adj) if(v.size()%2) odd++;
+    return (odd==0 || odd==2);
+}
+
+// Hierholzer's algorithm for Eulerian circuit/path
+vector<int> eulerianCircuit(vector<vector<int>> adj, int start){
+    vector<int> res;
+    stack<int> st;
+    st.push(start);
+    while(!st.empty()){
+        int u=st.top();
+        if(!adj[u].empty()){
+            int v=adj[u].back(); adj[u].pop_back();
+            st.push(v);
+        } else{
+            res.push_back(u);
+            st.pop();
+        }
+    }
+    reverse(res.begin(),res.end());
+    return res;
+}
+
+/*========================
+  Strongly Connected Components (Kosaraju)
+========================*/
+void dfs1(int u, vector<vector<int>> &adj, vector<bool> &vis, vector<int> &order){
+    vis[u]=true;
+    for(int v:adj[u]) if(!vis[v]) dfs1(v,adj,vis,order);
+    order.push_back(u);
+}
+
+void dfs2(int u, vector<vector<int>> &adjT, vector<int> &comp, int id){
+    comp[u]=id;
+    for(int v:adjT[u]) if(comp[v]==-1) dfs2(v,adjT,comp,id);
+}
+
+int kosaraju(int n, vector<vector<int>> &adj, vector<int> &comp){
+    vector<bool> vis(n,false);
+    vector<int> order;
+    for(int i=0;i<n;i++) if(!vis[i]) dfs1(i,adj,vis,order);
+
+    vector<vector<int>> adjT(n);
+    for(int u=0;u<n;u++) for(int v:adj[u]) adjT[v].push_back(u);
+
+    comp.assign(n,-1);
+    int id=0;
+    for(int i=n-1;i>=0;i--){
+        int u=order[i];
+        if(comp[u]==-1) dfs2(u,adjT,comp,id++);
+    }
+    return id; // number of SCCs
+}
+
+/*========================
+  Topological Sort (Kahn's + DFS)
+========================*/
+vector<int> topoDFS(int n, vector<vector<int>> &adj){
+    vector<bool> vis(n,false);
+    vector<int> order;
+    for(int i=0;i<n;i++) if(!vis[i]) DFS(i,adj,vis,order);
+    reverse(order.begin(),order.end());
+    return order;
+}
+
+vector<int> topoKahn(int n, vector<vector<int>> &adj){
+    vector<int> indeg(n,0);
+    for(auto &v:adj) for(int u:v) indeg[u]++;
+    queue<int> q;
+    for(int i=0;i<n;i++) if(indeg[i]==0) q.push(i);
+    vector<int> order;
+    while(!q.empty()){
+        int u=q.front(); q.pop();
+        order.push_back(u);
+        for(int v:adj[u]){
+            indeg[v]--;
+            if(indeg[v]==0) q.push(v);
+        }
+    }
+    return order;
+}
+
+/*========================
+  Minimum Number of Colors (Greedy / Bipartite)
+========================*/
+bool isBipartite(Graph &g, vector<int> &color){
+    color.assign(g.n,-1);
+    for(int start=0;start<g.n;start++){
+        if(color[start]!=-1) continue;
+        queue<int> q;
+        q.push(start);
+        color[start]=0;
+        while(!q.empty()){
+            int u=q.front(); q.pop();
+            for(int v:g.adj[u]){
+                if(color[v]==-1){
+                    color[v]=color[u]^1;
+                    q.push(v);
+                } else if(color[v]==color[u]) return false;
+            }
+        }
+    }
+    return true;
+}
+
+/*========================
+  MAIN EXAMPLES
+========================*/
+int main(){
+    // Example graph
+    int n=6;
+    Graph g(n);
+    g.addEdge(0,1);
+    g.addEdge(1,2);
+    g.addEdge(2,0);
+    g.addEdge(3,4);
+    g.addEdge(4,5);
+
+    // BFS example
+    vector<int> dist=BFS(g,0);
+    cout<<"BFS distances from 0:\n";
+    for(int i=0;i<n;i++) cout<<"Node "<<i<<": "<<dist[i]<<"\n";
+
+    // Eulerian
+    cout<<"Is Eulerian Circuit? "<<isEulerianCircuit(g.adj)<<"\n";
+    cout<<"Is Eulerian Path? "<<isEulerianPath(g.adj)<<"\n";
+
+    // Bridges
+    timer=0;
+    vector<int> tin(n,-1), low(n,-1);
+    vector<pair<int,int>> bridges;
+    dfsBridges(0,-1,g.adj,tin,low,bridges);
+    cout<<"Bridges:\n";
+    for(auto &p:bridges) cout<<p.first<<" "<<p.second<<"\n";
+
+    // Articulation points
+    timer=0;
+    vector<bool> isAP(n,false);
+    fill(tin.begin(),tin.end(),-1);
+    fill(low.begin(),low.end(),-1);
+    dfsAP(0,-1,g.adj,tin,low,isAP,0);
+    cout<<"Articulation Points:\n";
+    for(int i=0;i<n;i++) if(isAP[i]) cout<<i<<" ";
+    cout<<"\n";
+
+    // Kosaraju SCC
+    vector<int> comp;
+    int scc = kosaraju(n,g.adj,comp);
+    cout<<"Number of SCCs: "<<scc<<"\n";
+
+    // Bipartite check
+    vector<int> color;
+    bool bip=isBipartite(g,color);
+    cout<<"Is bipartite? "<<bip<<"\n";
+
+    return 0;
+}
+
+/*
+========================
+PROBLEMS TO USE THIS TEMPLATE
+========================
+1. BFS / DFS: shortest path, levels, number of components.
+2. Eulerian path/circuit: postman problems, graph traversal.
+3. Bridges & Articulation points: network reliability, cut vertices.
+4. Kosaraju / Tarjan SCC: strongly connected components.
+5. Topological sort: DAG scheduling, course ordering.
+6. Bipartite check / Coloring: min coloring, matching problems.
+7. Cycle detection in directed and undirected graphs.
+8. Hamiltonian/Eulerian paths (special cases).
+9. Graph connected components count.
+10. Advanced contest problems involving flows, 2-SAT, dominators (extendable).
+*/

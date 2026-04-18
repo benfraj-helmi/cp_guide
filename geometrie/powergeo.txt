@@ -1,0 +1,509 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+typedef long double ld;
+
+const ld EPS=1e-12;
+const ld PI=acosl(-1.0);
+
+/*================ POINT =================*/
+
+struct Point{
+
+    ld x,y;
+
+    Point():x(0),y(0){}
+    Point(ld _x,ld _y):x(_x),y(_y){}
+
+    Point operator+(const Point&p)const{return Point(x+p.x,y+p.y);}
+    Point operator-(const Point&p)const{return Point(x-p.x,y-p.y);}
+    Point operator*(ld k)const{return Point(x*k,y*k);}
+    Point operator/(ld k)const{return Point(x/k,y/k);}
+
+    ld dot(Point p)const{return x*p.x+y*p.y;}
+    ld cross(Point p)const{return x*p.y-y*p.x;}
+
+    ld norm2()const{return x*x+y*y;}
+    ld norm()const{return sqrt(norm2());}
+};
+
+/*================ BASIC =================*/
+
+ld dist(Point a,Point b){return (a-b).norm();}
+ld dist2(Point a,Point b){return (a-b).norm2();}
+long long dist2ll(Point a,Point b){
+
+    long long dx = llround(a.x - b.x);
+    long long dy = llround(a.y - b.y);
+
+    return dx*dx + dy*dy;
+}
+ld cross(Point a,Point b,Point c){
+    return (b-a).cross(c-a);
+}
+
+int orientation(Point a,Point b,Point c){
+    ld v=cross(a,b,c);
+    if(fabsl(v)<EPS) return 0;
+    return v>0?1:-1;
+}
+
+/*================ LINES =================*/
+
+struct Line{
+
+    Point a,b;
+
+    Line(){}
+    Line(Point _a,Point _b):a(_a),b(_b){}
+};
+
+Point dir(Line l){return l.b-l.a;}
+
+bool parallel(Line l1,Line l2){
+    return fabsl(dir(l1).cross(dir(l2)))<EPS;
+}
+
+bool perpendicular(Line l1,Line l2){
+    return fabsl(dir(l1).dot(dir(l2)))<EPS;
+}
+
+bool lineIntersection(Line l1,Line l2,Point &res){
+
+    Point r=dir(l1);
+    Point s=dir(l2);
+
+    ld d=r.cross(s);
+
+    if(fabsl(d)<EPS) return false;
+
+    ld t=(l2.a-l1.a).cross(s)/d;
+
+    res=l1.a+r*t;
+
+    return true;
+}
+
+/*================ DISTANCES =================*/
+
+Point projection(Point P,Line l){
+
+    Point v=l.b-l.a;
+
+    ld t=(P-l.a).dot(v)/v.norm2();
+
+    return l.a+v*t;
+}
+
+ld distancePointLine(Point P,Line l){
+
+    return fabsl((l.b-l.a).cross(P-l.a))/(l.b-l.a).norm();
+}
+
+/*================ SEGMENTS =================*/
+
+bool onSegment(Point A,Point B,Point P){
+
+    if(fabsl(cross(A,B,P))>EPS) return false;
+
+    return min(A.x,B.x)-EPS<=P.x && P.x<=max(A.x,B.x)+EPS &&
+           min(A.y,B.y)-EPS<=P.y && P.y<=max(A.y,B.y)+EPS;
+}
+
+bool segmentIntersect(Point A,Point B,Point C,Point D){
+
+    int o1=orientation(A,B,C);
+    int o2=orientation(A,B,D);
+    int o3=orientation(C,D,A);
+    int o4=orientation(C,D,B);
+
+    if(o1!=o2 && o3!=o4) return true;
+
+    if(o1==0&&onSegment(A,B,C)) return true;
+    if(o2==0&&onSegment(A,B,D)) return true;
+    if(o3==0&&onSegment(C,D,A)) return true;
+    if(o4==0&&onSegment(C,D,B)) return true;
+
+    return false;
+}
+
+/*================ ANGLES =================*/
+
+ld angle(Point a,Point b){
+
+    ld v=a.dot(b)/(a.norm()*b.norm());
+    v=max((ld)-1,min((ld)1,v));
+
+    return acosl(v);
+}
+
+ld angle3(Point A,Point B,Point C){
+
+    return angle(A-B,C-B);
+}
+
+/*================ ROTATION =================*/
+
+Point rotate(Point P,ld ang){
+
+    ld c=cosl(ang);
+    ld s=sinl(ang);
+
+    return Point(
+        P.x*c-P.y*s,
+        P.x*s+P.y*c
+    );
+}
+
+/*================ CONVEX HULL =================*/
+
+bool cmpPoint(Point a,Point b){
+
+    if(fabsl(a.x-b.x)>EPS) return a.x<b.x;
+
+    return a.y<b.y;
+}
+
+vector<Point> convexHull(vector<Point> &p) {
+
+    if(p.size() <= 1) return p;
+
+    // Cast points to integers for hull computation
+    struct IntPoint { long long x, y; Point orig; };
+    vector<IntPoint> ip(p.size());
+    for(size_t i = 0; i < p.size(); i++) {
+        ip[i].x = llround(p[i].x);
+        ip[i].y = llround(p[i].y);
+        ip[i].orig = p[i]; // store original Point for output
+    }
+
+    // Sort by x, then y
+    sort(ip.begin(), ip.end(), [](const IntPoint &a, const IntPoint &b){
+        if(a.x != b.x) return a.x < b.x;
+        return a.y < b.y;
+    });
+
+    vector<IntPoint> h;
+
+    // lower hull
+    for(size_t i = 0; i < ip.size(); i++) {
+        while(h.size() >= 2) {
+            long long cr = (h.back().x - h[h.size()-2].x) * (ip[i].y - h[h.size()-2].y)
+                         - (h.back().y - h[h.size()-2].y) * (ip[i].x - h[h.size()-2].x);
+            if(cr < 0) h.pop_back();
+            else break;
+        }
+        h.push_back(ip[i]);
+    }
+
+    // upper hull
+    size_t t = h.size();
+    for(int i = (int)ip.size() - 2; i >= 0; i--) {
+        while(h.size() > t) {
+            long long cr = (h.back().x - h[h.size()-2].x) * (ip[i].y - h[h.size()-2].y)
+                         - (h.back().y - h[h.size()-2].y) * (ip[i].x - h[h.size()-2].x);
+            if(cr < 0) h.pop_back();
+            else break;
+        }
+        h.push_back(ip[i]);
+    }
+
+    h.pop_back(); // remove duplicate
+
+    // convert back to original Points
+    vector<Point> hull;
+    for(auto &pt : h) hull.push_back(pt.orig);
+
+    return hull;
+}
+
+/*================ AREAS =================*/
+
+ld rectangleArea(ld w,ld h){return w*h;}
+ld squareArea(ld a){return a*a;}
+
+ld triangleArea(Point A,Point B,Point C){
+
+    return fabsl((B-A).cross(C-A))/2;
+}
+
+ld circleArea(ld r){
+
+    return PI*r*r;
+}
+
+ld polygonArea(vector<Point>&p){
+
+    ld area=0;
+
+    int n=p.size();
+
+    for(int i=0;i<n;i++){
+
+        int j=(i+1)%n;
+
+        area+=p[i].cross(p[j]);
+    }
+
+    return fabsl(area)/2;
+}
+long long polygonArea2(vector<Point>&p){
+
+    int n=p.size();
+
+    __int128 area=0;
+
+    for(int i=0;i<n;i++){
+
+        int j=(i+1)%n;
+
+        long long x1 = llround(p[i].x);
+        long long y1 = llround(p[i].y);
+        long long x2 = llround(p[j].x);
+        long long y2 = llround(p[j].y);
+
+        area += (__int128)x1*y2 - (__int128)x2*y1;
+    }
+
+    if(area<0) area=-area;
+
+    return (long long)area;
+}
+
+/*================ LATTICE POINTS =================*/
+
+long long boundaryPoints(vector<Point>&p){
+
+    int n=p.size();
+
+    long long B=0;
+
+    for(int i=0;i<n;i++){
+
+        int j=(i+1)%n;
+
+        long long dx=llabs((long long)p[j].x-(long long)p[i].x);
+        long long dy=llabs((long long)p[j].y-(long long)p[i].y);
+
+        B+=__gcd(dx,dy);
+    }
+
+    return B;
+}
+
+long long interiorPoints(vector<Point>&p){
+
+    long long B=boundaryPoints(p);
+
+    ld A=polygonArea(p);
+
+    return (long long)(A-B/2+1);
+}
+
+long long latticePointsPolygon(vector<Point>&p){
+
+    return interiorPoints(p)+boundaryPoints(p);
+}
+
+long long latticePointsCircle(long long r){
+
+    long long ans=0;
+
+    for(long long x=-r;x<=r;x++){
+
+        long long y=sqrt((long double)r*r-x*x);
+
+        ans+=2*y+1;
+    }
+
+    return ans;
+}
+/*================ POINT IN POLYGON =================*/
+/*
+return:
+1  -> inside
+0  -> boundary
+-1 -> outside
+*/
+
+int pointInPolygon(vector<Point> &poly, Point P){
+
+    int n = poly.size();
+    bool inside = false;
+
+    for(int i=0,j=n-1;i<n;j=i++){
+
+        Point A = poly[i];
+        Point B = poly[j];
+
+        if(onSegment(A,B,P))
+            return 0;
+
+        bool intersect =
+        ((A.y > P.y) != (B.y > P.y)) &&
+        (P.x < (B.x-A.x)*(P.y-A.y)/(B.y-A.y) + A.x);
+
+        if(intersect)
+            inside = !inside;
+    }
+
+    return inside ? 1 : -1;
+}
+
+/*================ POINT IN CIRCLE =================*/
+/*
+return:
+1  -> inside
+0  -> boundary
+-1 -> outside
+*/
+
+int pointInCircle(Point P, Point C, ld r){
+
+    ld dx = P.x - C.x;
+    ld dy = P.y - C.y;
+
+    ld d2 = dx*dx + dy*dy;
+    ld r2 = r*r;
+
+    if(fabsl(d2 - r2) < EPS)
+        return 0;
+
+    if(d2 < r2)
+        return 1;
+
+    return -1;
+}
+bool cmpx(Point a,Point b){ return a.x<b.x; }
+bool cmpy(Point a,Point b){ return a.y<b.y; }
+
+long long closestPairRec(vector<Point>&p,int l,int r){
+
+    if(r-l<=3){
+
+        long long ans=LLONG_MAX;
+
+        for(int i=l;i<=r;i++)
+        for(int j=i+1;j<=r;j++)
+            ans=min(ans,dist2ll(p[i],p[j]));
+
+        sort(p.begin()+l,p.begin()+r+1,cmpy);
+
+        return ans;
+    }
+
+    int mid=(l+r)/2;
+    ld midx=p[mid].x;
+
+    long long d=min(
+        closestPairRec(p,l,mid),
+        closestPairRec(p,mid+1,r)
+    );
+
+    inplace_merge(p.begin()+l,p.begin()+mid+1,p.begin()+r+1,cmpy);
+
+    vector<Point> strip;
+
+    for(int i=l;i<=r;i++)
+        if((p[i].x-midx)*(p[i].x-midx)<d)
+            strip.push_back(p[i]);
+
+    int m=strip.size();
+
+    for(int i=0;i<m;i++)
+    for(int j=i+1;j<m && j<=i+7;j++)
+        d=min(d,dist2ll(strip[i],strip[j]));
+
+    return d;
+}
+
+long long closestPair(vector<Point> p){
+
+    sort(p.begin(),p.end(),cmpx);
+
+    return closestPairRec(p,0,p.size()-1);
+}
+long long farthestPair(vector<Point> p){
+
+    vector<Point> h = convexHull(p);
+
+    int n=h.size();
+
+    if(n==1) return 0;
+
+    long long ans=0;
+
+    int j=1;
+
+    for(int i=0;i<n;i++){
+
+        int ni=(i+1)%n;
+
+        while(fabsl(cross(h[i],h[ni],h[(j+1)%n])) >
+              fabsl(cross(h[i],h[ni],h[j])))
+            j=(j+1)%n;
+
+        ans=max(ans,dist2ll(h[i],h[j]));
+    }
+
+    return ans;
+}
+// Calculate the area of the circumscribed circle of a regular polygon
+// n = number of vertices, s = side length
+long double circumscribedCircleArea(int n, long double s) {
+    long double R = s / (2.0L * sinl(PI / n)); // radius of the circumscribed circle
+    return PI * R * R; // area = pi * R^2
+}
+/*================ MAIN EXAMPLES =================*/
+
+int main(){
+    ios::sync_with_stdio(false);
+    cin.tie(0);
+
+    // ========== POINTS ==========
+    Point A(0,0), B(3,0), C(0,4);
+    cout << "Distance A-B: " << dist(A,B) << "\n";       // 3
+    cout << "Distance squared A-C: " << dist2(A,C) << "\n"; // 16
+    cout << "Dot product A-B . A-C: " << (B-A).dot(C-A) << "\n"; // 0
+    cout << "Cross product A-B x A-C: " << (B-A).cross(C-A) << "\n"; // 12
+
+    // ========== LINE ==========
+    Line L(A,B);
+    cout << "Distance from C to line AB: " << distancePointLine(C,L) << "\n"; // 4
+
+    // ========== SEGMENTS ==========
+    Point P(1,1);
+    cout << "Point P on segment AB? " << onSegment(A,B,P) << "\n"; // 1 = yes
+
+    // ========== ANGLES ==========
+    cout << "Angle ABC (in rad): " << angle3(A,B,C) << "\n";
+
+    // ========== ROTATION ==========
+    Point D = rotate(P, PI/2); // rotate 90 deg
+    cout << "Rotate P 90deg: (" << D.x << "," << D.y << ")\n";
+
+    // ========== CONVEX HULL ==========
+    vector<Point> pts = {A,B,C,P,Point(2,2)};
+    vector<Point> hull = convexHull(pts);
+    cout << "Convex Hull points:\n";
+    for(auto &pt : hull) cout << "(" << pt.x << "," << pt.y << ")\n";
+
+    // ========== AREAS ==========
+    cout << "Triangle area ABC: " << triangleArea(A,B,C) << "\n"; // 6
+    cout << "Polygon area (convex hull): " << polygonArea(hull) << "\n";
+
+    // ========== POINT IN POLYGON ==========
+    Point Q(1,1);
+    int pip = pointInPolygon(hull,Q);
+    cout << "Point Q inside polygon? " << pip << "\n"; // 1 = inside
+
+    // ========== CLOSEST / FARTHEST PAIR ==========
+    cout << "Closest pair squared: " << closestPair(pts) << "\n";
+    cout << "Farthest pair squared: " << farthestPair(pts) << "\n";
+
+    // ========== CIRCUMSCRIBED CIRCLE ==========
+    cout << "Circumscribed circle area of square side=2: " 
+         << circumscribedCircleArea(4,2) << "\n";
+
+    return 0;
+}

@@ -1,0 +1,242 @@
+#include <bits/stdc++.h>
+using namespace std;
+struct SegmentTree {
+    int n, type;
+    vector<long long> tree, add_lazy, assign_lazy;
+    vector<bool> to_assign;
+
+    SegmentTree(int size, int _type) {
+        n = size;
+        type = _type;
+        tree.assign(4 * n, neutral());
+        add_lazy.assign(4 * n, 0);
+        assign_lazy.assign(4 * n, 0);
+        to_assign.assign(4 * n, false);
+    }
+
+    long long neutral() {
+        if (type == 1) return 0;           // sum
+        if (type == 2) return LLONG_MAX;   // min
+        if (type == 3) return LLONG_MIN;   // max
+        if (type == 4) return 0;           // gcd
+        if (type == 5) return 0;           // xor
+        return 0;
+    }
+
+    long long merge(long long a, long long b) {
+        if (type == 1) return a + b;
+        if (type == 2) return min(a, b);
+        if (type == 3) return max(a, b);
+        if (type == 4) return gcd(a, b);
+        if (type == 5) return a ^ b;
+        return 0;
+    }
+
+    void build(const vector<long long>& a, int node, int l, int r) {
+        if (l == r) {
+            tree[node] = a[l];
+            return;
+        }
+
+        int mid = (l + r) / 2;
+
+        build(a, node*2, l, mid);
+        build(a, node*2+1, mid+1, r);
+
+        tree[node] = merge(tree[node*2], tree[node*2+1]);
+    }
+
+    void push(int node, int l, int r) {
+
+        if (to_assign[node]) {
+
+            if (type == 1)
+                tree[node] = assign_lazy[node] * (r - l + 1);
+            else
+                tree[node] = assign_lazy[node];
+
+            if (l != r) {
+                assign_lazy[node*2] = assign_lazy[node];
+                assign_lazy[node*2+1] = assign_lazy[node];
+
+                to_assign[node*2] = true;
+                to_assign[node*2+1] = true;
+
+                add_lazy[node*2] = 0;
+                add_lazy[node*2+1] = 0;
+            }
+
+            to_assign[node] = false;
+        }
+
+        if (add_lazy[node] != 0) {
+
+            if (type == 1) // ONLY SUM supports lazy add
+                tree[node] += add_lazy[node] * (r - l + 1);
+
+            if (l != r) {
+                add_lazy[node*2] += add_lazy[node];
+                add_lazy[node*2+1] += add_lazy[node];
+            }
+
+            add_lazy[node] = 0;
+        }
+    }
+
+    void range_add(int node, int l, int r, int ql, int qr, long long val) {
+
+        push(node,l,r);
+
+        if (r < ql || l > qr) return;
+
+        if (ql <= l && r <= qr) {
+            add_lazy[node] += val;
+            push(node,l,r);
+            return;
+        }
+
+        int mid = (l + r) / 2;
+
+        range_add(node*2,l,mid,ql,qr,val);
+        range_add(node*2+1,mid+1,r,ql,qr,val);
+
+        tree[node] = merge(tree[node*2],tree[node*2+1]);
+    }
+
+    void range_assign(int node, int l, int r, int ql, int qr, long long val) {
+
+        push(node,l,r);
+
+        if (r < ql || l > qr) return;
+
+        if (ql <= l && r <= qr) {
+            to_assign[node] = true;
+            assign_lazy[node] = val;
+            add_lazy[node] = 0;
+            push(node,l,r);
+            return;
+        }
+
+        int mid = (l + r) / 2;
+
+        range_assign(node*2,l,mid,ql,qr,val);
+        range_assign(node*2+1,mid+1,r,ql,qr,val);
+
+        tree[node] = merge(tree[node*2],tree[node*2+1]);
+    }
+
+    long long query(int node, int l, int r, int ql, int qr) {
+
+        push(node,l,r);
+
+        if (r < ql || l > qr)
+            return neutral();
+
+        if (ql <= l && r <= qr)
+            return tree[node];
+
+        int mid = (l + r) / 2;
+
+        return merge(
+            query(node*2,l,mid,ql,qr),
+            query(node*2+1,mid+1,r,ql,qr)
+        );
+    }
+
+    void build(const vector<long long>& a) {
+        build(a,1,0,n-1);
+    }
+
+    void update_add(int l,int r,long long val) {
+        range_add(1,0,n-1,l,r,val);
+    }
+
+    void update_assign(int l,int r,long long val) {
+        range_assign(1,0,n-1,l,r,val);
+    }
+
+    long long get(int l,int r) {
+        return query(1,0,n-1,l,r);
+    }
+};
+int main() 
+{
+  ios::sync_with_stdio(false);
+cin.tie(nullptr);
+    int x,y;
+    cin>>x>>y;
+    int q;
+    cin>>q;
+    string t[x];
+    int total=0;
+    for(int i=0;i<x;i++){
+      cin>>t[i];
+    }
+    
+    for(int i=0;i<x;i++){
+      for(int j=0;j<y;j++){
+        if(t[i][j]=='*'){
+          total++;
+         
+        }
+      }
+      
+    }
+    int res=0;
+   
+    vector<long long int>p(x*y);
+    int l=0;
+  for(int j=0;j<y;j++){
+    for(int i=0;i<x;i++){
+     
+      if(t[i][j]=='*'){
+        p[l]=1;
+      }
+      else{
+        p[l]=0;
+      }
+      l++;
+    }
+  }
+   
+    SegmentTree st(x*y, 1);
+    st.build(p);
+  
+    while(q--){
+      int u,v;
+      cin>>u>>v;
+      u--;v--;
+      l=v*x+u;
+        if(p[l]==1){
+          p[l]=0;
+          st.update_assign(l,l,0);
+        }
+        else{
+          p[l]=1;
+          st.update_assign(l,l,1);
+        }
+      if(t[u][v]=='.'){
+        total++;
+        
+        t[u][v]='*';
+      }
+      else{
+        total--;
+        
+        t[u][v]='.';
+        
+      }
+     
+      res=st.get(0,total-1);
+      
+    
+      
+      cout<<total-res<<endl;
+      
+      
+      
+      
+    }
+    
+    return 0;
+}

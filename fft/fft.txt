@@ -1,0 +1,449 @@
+// fft_ntt_problems.cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+/* ===========================
+   FFT (double) implementation
+   ===========================
+   Complex FFT for convolution of real/double sequences.
+   Good for polynomial multiplication and big integer multiplication (with careful base).
+*/
+struct Complex {
+    double re, im;
+    Complex(double r=0, double i=0): re(r), im(i) {}
+    Complex operator+(const Complex& o) const { return Complex(re+o.re, im+o.im); }
+    Complex operator-(const Complex& o) const { return Complex(re-o.re, im-o.im); }
+    Complex operator*(const Complex& o) const { return Complex(re*o.re - im*o.im, re*o.im + im*o.re); }
+    void operator/=(double d) { re/=d; im/=d; }
+};
+const double PI = acos(-1.0);
+
+void fft(vector<Complex> & a, bool invert) {
+    int n = (int)a.size();
+    // bit reversal
+    for (int i = 1, j = 0; i < n; ++i) {
+        int bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) swap(a[i], a[j]);
+    }
+    for (int len = 2; len <= n; len <<= 1) {
+        double ang = 2 * PI / len * (invert ? -1 : 1);
+        Complex wlen(cos(ang), sin(ang));
+        for (int i = 0; i < n; i += len) {
+            Complex w(1,0);
+            for (int j = 0; j < len/2; ++j) {
+                Complex u = a[i+j];
+                Complex v = a[i+j+len/2] * w;
+                a[i+j] = u + v;
+                a[i+j+len/2] = u - v;
+                w = w * wlen;
+            }
+        }
+    }
+    if (invert) {
+        for (Complex & x : a) x /= n;
+    }
+}
+
+vector<long long> convolution(const vector<long long>& a, const vector<long long>& b) {
+    // convolution with rounding to nearest integer
+    int n = 1;
+    while (n < (int)(a.size() + b.size() - 1)) n <<= 1;
+    vector<Complex> fa(n);
+    for (size_t i=0;i<a.size();++i) fa[i].re = a[i];
+    for (size_t i=0;i<b.size();++i) fa[i].im = b[i];
+    fft(fa, false);
+    vector<Complex> fb(n);
+    for (int i=0;i<n;i++) {
+        int j = (n - i) & (n - 1);
+        Complex A = (fa[i] + Complex(fa[j].re, -fa[j].im)) * Complex(0.5, 0);
+        Complex B = (fa[i] - Complex(fa[j].re, -fa[j].im)) * Complex(0, -0.5);
+        fb[i] = A * B;
+    }
+    fft(fb, true);
+    vector<long long> res(a.size() + b.size() - 1);
+    for (size_t i=0;i<res.size();++i)
+        res[i] = (long long) llround(fb[i].re);
+    return res;
+}
+
+/* ===========================
+   NTT (modular) implementation
+   ===========================
+   - Good for exact convolution modulo prime of form k*2^m + 1.
+   - We use a common prime 998244353 with primitive root 3.
+*/
+namespace NTT {
+    const int MOD = 998244353;
+    const int G = 3; // primitive root
+    int addmod(int a,int b){ a+=b; if(a>=MOD) a-=MOD; return a; }
+    int submod(int a,int b){ a-=b; if(a<0) a+=MOD; return a; }
+    long long modpow(long long a,long long e){
+        long long r=1;
+        while(e){ if(e&1) r=r*a%MOD; a=a*a%MOD; e>>=1; }
+        return r;
+    }
+    void ntt(vector<int>& a, bool invert) {
+        int n = a.size();
+        for (int i = 1, j = 0; i < n; ++i) {
+            int bit = n >> 1;
+            for (; j & bit; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) swap(a[i], a[j]);
+        }
+        for (int len = 2; len <= n; len <<= 1) {
+            long long wlen = modpow(G, (MOD - 1) / len);
+            if (invert) wlen = modpow(wlen, MOD - 2);
+            for (int i = 0; i < n; i += len) {
+                long long w = 1;
+                for (int j = 0; j < len/2; ++j) {
+                    int u = a[i+j];
+                    int v = (int)(a[i+j+len/2] * 1LL * w % MOD);
+                    a[i+j] = addmod(u, v);
+                    a[i+j+len/2] = submod(u, v);
+                    w = w * wlen % MOD;
+                }
+            }
+        }
+        if (invert) {
+            long long inv_n = modpow(n, MOD-2);
+            for (int & x : a) x = (int)(x * inv_n % MOD);
+        }
+    }
+    vector<int> convolution_mod(const vector<int>& a, const vector<int>& b) {
+        int n = 1;
+        while (n < (int)(a.size() + b.size() - 1)) n <<= 1;
+        vector<int> fa(n), fb(n);
+        for (size_t i=0;i<a.size();++i) fa[i] = (a[i]%MOD+MOD)%MOD;
+        for (size_t i=0;i<b.size();++i) fb[i] = (b[i]%MOD+MOD)%MOD;
+        ntt(fa, false); ntt(fb, false);
+        for (int i=0;i<n;++i) fa[i] = (int)((long long)fa[i]*fb[i]%MOD);
+        ntt(fa, true);
+        fa.resize(a.size() + b.size() - 1);
+        return fa;
+    }
+}
+
+/* ===========================
+   1) Multiply two polynomials
+   ===========================
+   Simple: use convolution or convolution_mod depending on need.
+*/
+vector<long long> multiply_polynomials(const vector<long long>& A, const vector<long long>& B) {
+    return convolution(A, B);
+}
+
+/* ===========================
+   2) Raise a polynomial to a power n
+   ===========================
+   Use binary exponentiation with convolution. Trim degree if needed.
+   Complexity: O(log p * conv(deg))
+*/
+vector<long long> pow_polynomial(vector<long long> base, long long p, int maxdeg = 0) {
+    // maxdeg = 0 => no trimming; otherwise trim to degree maxdeg
+    vector<long long> res = {1};
+    while (p > 0) {
+        if (p & 1) {
+            res = convolution(res, base);
+            if (maxdeg>0 && (int)res.size()>maxdeg+1) res.resize(maxdeg+1);
+        }
+        p >>= 1;
+        if (p) {
+            base = convolution(base, base);
+            if (maxdeg>0 && (int)base.size()>maxdeg+1) base.resize(maxdeg+1);
+        }
+    }
+    return res;
+}
+
+/* NTT version for integer modulo raising (exact modulo arithmetic) */
+vector<int> pow_polynomial_mod(vector<int> base, long long p, int maxdeg = 0) {
+    vector<int> res = {1};
+    while (p > 0) {
+        if (p & 1) {
+            res = NTT::convolution_mod(res, base);
+            if (maxdeg>0 && (int)res.size()>maxdeg+1) res.resize(maxdeg+1);
+        }
+        p >>= 1;
+        if (p) {
+            base = NTT::convolution_mod(base, base);
+            if (maxdeg>0 && (int)base.size()>maxdeg+1) base.resize(maxdeg+1);
+        }
+    }
+    return res;
+}
+
+/* ====================================
+   3) Multiply two big integers (decimal)
+   ====================================
+   We'll use FFT in base 1000 (3 digits) to reduce rounding issues.
+*/
+string multiply_bigint(const string& a, const string& b) {
+    // convert to base 1000 (3 digits)
+    int base = 1000, width = 3;
+    vector<long long> A, B;
+    for (int i = (int)a.size(); i > 0; i -= width) {
+        int x = 0;
+        int l = max(0, i - width);
+        for (int j = l; j < i; ++j) x = x*10 + (a[j]-'0');
+        A.push_back(x);
+    }
+    for (int i = (int)b.size(); i > 0; i -= width) {
+        int x = 0;
+        int l = max(0, i - width);
+        for (int j = l; j < i; ++j) x = x*10 + (b[j]-'0');
+        B.push_back(x);
+    }
+    vector<long long> C = convolution(A,B);
+    // carry
+    long long carry = 0;
+    for (size_t i=0;i<C.size();++i) {
+        long long cur = C[i] + carry;
+        C[i] = cur % base;
+        carry = cur / base;
+    }
+    while (carry) { C.push_back(carry % base); carry /= base; }
+    // convert back to string
+    while (C.size() > 1 && C.back() == 0) C.pop_back();
+    stringstream ss;
+    ss << C.back();
+    char buf[10];
+    for (int i = (int)C.size()-2;i>=0;--i){
+        sprintf(buf, "%03lld", C[i]);
+        ss << buf;
+    }
+    return ss.str();
+}
+
+/* ====================================
+   4) All pairs sums
+   ====================================
+   Given array of ints (non-negative, small range), count how many pairs (i,j) such that a[i] + a[j] = s for all s.
+   Use frequency convolution: freq * freq gives counts of ordered pairs; divide by 2 for unordered if needed.
+*/
+vector<long long> all_pairs_sums(const vector<int>& a, int maxValue) {
+    vector<long long> freq(maxValue+1);
+    for (int x : a) freq[x]++;
+    vector<long long> conv = convolution(freq, freq); // conv[s] = #ordered pairs (i,j) with sum s
+    return conv; // if you want unordered distinct pairs, handle accordingly
+}
+
+/* ====================================
+   5) All subarray sums (counts)
+   ====================================
+   For array of non-negative ints (prefix sums are monotonic), build freq of prefix sums and convolve.
+   Let pref[0] = 0, pref[i] = sum of first i elements.
+   Number of subarrays with sum s = sum_x freq[x]*freq[x+s]
+   That is convolution of freq and reversed freq.
+   NOTE: requires sums not too large (bounded).
+*/
+vector<long long> all_subarray_sums_counts(const vector<int>& a) {
+    long long sum = 0;
+    for (int x : a) sum += x;
+    int S = (int)sum;
+    vector<long long> pref_freq(S+1+1,0); // pref can be 0..S
+    long long cur=0;
+    pref_freq[0]++;
+    for (int x: a) {
+        cur += x;
+        pref_freq[cur]++;
+    }
+    // conv of pref_freq and reversed pref_freq
+    vector<long long> rev = pref_freq;
+    reverse(rev.begin(), rev.end());
+    vector<long long> conv = convolution(pref_freq, rev);
+    // conv index i corresponds to sum = i - (size_rev - 1)
+    // Specifically, number of subarrays with sum s is conv[s + (rev.size()-1)]
+    int offset = (int)rev.size()-1;
+    vector<long long> ans(S+1);
+    for (int s=0;s<=S;++s) ans[s] = conv[s + offset];
+    return ans;
+}
+
+/* ====================================
+   6) All subset sums (via polynomial product)
+   ====================================
+   Build polynomial P(x) = prod_i (1 + x^{a_i}). Coeff of x^s is number of subsets summing to s.
+   Use divide-and-conquer multiplying polynomials (sparse: 1 + x^{ai}).
+*/
+vector<long long> multiply_polynomials_sparse(const vector<pair<int,int>>& polys) {
+    // polys: vector of (exp,value) representing polynomial (1 + value * x^exp) typically value=1
+    // We'll convert each to vector and do divide & conquer.
+    function<vector<long long>(int,int)> solve = [&](int l,int r)->vector<long long>{
+        if (l==r) {
+            int e = polys[l].first;
+            int v = polys[l].second;
+            vector<long long> res(e+1);
+            res[0] = 1;
+            res[e] = v;
+            return res;
+        }
+        int m = (l+r)/2;
+        vector<long long> L = solve(l,m);
+        vector<long long> R = solve(m+1,r);
+        return convolution(L,R);
+    };
+    if (polys.empty()) return {1};
+    return solve(0,(int)polys.size()-1);
+}
+// wrapper: given array a of non-negative ints, compute subset sums counts
+vector<long long> all_subsets_sums(const vector<int>& a) {
+    vector<pair<int,int>> polys;
+    for (int x: a) polys.push_back({x,1}); // polynomial (1 + x^x)
+    return multiply_polynomials_sparse(polys);
+}
+
+/* ====================================
+   7) Cyclic shift stuffs (circular convolution / correlation)
+   ====================================
+   Example: given sequences A and B length n, cyclic cross-correlation C[k] = sum_i A[i]*B[(i+k)%n]
+   We can compute via FFT by padding to 2n and convolving A with reversed B, then reading appropriate indices.
+*/
+vector<long long> cyclic_cross_correlation(const vector<int>& A, const vector<int>& B) {
+    int n = A.size();
+    vector<long long> a(2*n), b(2*n);
+    for (int i=0;i<n;++i) a[i] = A[i], a[i+n] = 0;
+    for (int i=0;i<n;++i) b[i] = B[n-1-i], b[i+n] = B[n-1-i]; // reversed and duplicated
+    vector<long long> conv = convolution(a,b); // size ~4n
+    vector<long long> res(n);
+    // correlation at shift k equals conv[n-1 + k]
+    for (int k=0;k<n;++k) res[k] = conv[n-1 + k];
+    return res;
+}
+
+/* ====================================
+   8) Counting & Probability (example: sums of dice)
+   ====================================
+   Count ways to get sum s after throwing m dice each with faces distribution p.
+   Use power of polynomial: (p(x))^m
+*/
+vector<long long> dice_sum_ways(const vector<int>& face_values, int faces, int m) {
+    // face_values size = faces; face_values[i] = value at face i
+    // We build polynomial p where p[v] = count of faces giving value v (usually 1)
+    int maxv = 0;
+    for (int v: face_values) maxv = max(maxv, v);
+    vector<long long> p(maxv+1);
+    for (int v: face_values) p[v]++;
+    vector<long long> res = pow_polynomial(p, m);
+    return res;
+}
+
+/* ====================================
+   9) String matching (Wild Cards & Hamming Distance)
+   ====================================
+   Wildcards: '.' or '?' matches anything. We can compute number of matches per shift using convolution:
+   For exact matching without wildcards:
+     For each char c, build A_i = (s[i]==c), B_j = (t[j]==c), convolve and sum over c.
+   For wildcards (e.g. '?' in pattern), ignore those positions (they always match).
+   For Hamming distances: number of mismatches at shift = pattern_length - number_of_matches.
+   For Hamming distance <= k, check accordingly.
+*/
+vector<int> string_match_shifts(const string& s, const string& t) {
+    // find occurrences of t in s (t is pattern), count matches per shift (assuming s length >= t length)
+    int n = s.size(), m = t.size();
+    int sigma = 26;
+    vector<long long> total(n - m + 1, 0);
+    // for each character
+    for (char ch = 'a'; ch <= 'z'; ++ch) {
+        vector<long long> A(n), B(m);
+        for (int i=0;i<n;++i) if (s[i]==ch) A[i]=1;
+        for (int j=0;j<m;++j) if (t[j]==ch) B[m-1-j]=1; // reversed pattern
+        vector<long long> conv = convolution(A,B);
+        for (int pos=0; pos<=n-m; ++pos) {
+            total[pos] += conv[pos + m - 1];
+        }
+    }
+    // total[pos] = number of character matches at shift pos
+    vector<int> matches(n-m+1);
+    for (int i=0;i<=n-m;++i) matches[i] = (int)total[i];
+    return matches;
+}
+
+/* Example usage / tests in main */
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cout << "=== Tests rapides ===\n";
+
+    // 1) Polynomial multiply
+    {
+        vector<long long> A = {1,2,3}; // 1 + 2x + 3x^2
+        vector<long long> B = {4,5};   // 4 + 5x
+        auto C = multiply_polynomials(A,B);
+        cout << "Poly multiply: ";
+        for (auto x: C) cout << x << ' '; cout << '\n'; // expected: 4,13,22,15
+    }
+
+    // 2) Polynomial power: (1 + x)^5
+    {
+        vector<long long> P = {1,1};
+        auto Q = pow_polynomial(P, 5);
+        cout << " (1+x)^5 coeffs: ";
+        for (auto x: Q) cout << x << ' '; cout << '\n'; // 1 5 10 10 5 1
+    }
+
+    // 3) Big integer multiplication
+    {
+        string a = "12345678901234567890";
+        string b = "98765432109876543210";
+        cout << "Bigint mul: " << multiply_bigint(a,b) << '\n';
+    }
+
+    // 4) All pairs sums
+    {
+        vector<int> arr = {1,2,2,3};
+        int maxv = 3;
+        auto pairs = all_pairs_sums(arr, maxv);
+        cout << "All pairs sums counts (ordered):\n";
+        for (size_t s=0;s<pairs.size();++s) if (pairs[s]) cout << "sum="<<s<<" cnt="<<pairs[s]<<'\n';
+        // For unordered distinct pairs divide appropriately if needed.
+    }
+
+    // 5) All subarray sums
+    {
+        vector<int> arr = {1,2,1};
+        auto subs = all_subarray_sums_counts(arr);
+        cout << "Subarray sums counts:\n";
+        for (size_t s=0;s<subs.size();++s) if (subs[s]) cout << "sum="<<s<<" cnt="<<subs[s]<<'\n';
+        // sums: 0? none, but 1: subarrays with sum=1 are [1], [1] etc.
+    }
+
+    // 6) All subset sums
+    {
+        vector<int> arr = {1,2,2};
+        auto subset = all_subsets_sums(arr);
+        cout << "Subset sums counts:\n";
+        for (size_t s=0;s<subset.size();++s) if (subset[s]) cout << "sum="<<s<<" cnt="<<subset[s]<<'\n';
+    }
+
+    // 7) cyclic cross-correlation (example)
+    {
+        vector<int> A = {1,2,3};
+        vector<int> B = {3,2,1};
+        auto corr = cyclic_cross_correlation(A,B);
+        cout << "Cyclic correlation: ";
+        for (auto x: corr) cout << x << ' '; cout << '\n';
+    }
+
+    // 8) Dice example: sum ways of two 6-faced dice
+    {
+        vector<int> faces = {1,2,3,4,5,6};
+        auto ways = dice_sum_ways(faces, 6, 2);
+        cout << "Two dice ways:\n";
+        for (size_t s=0;s<ways.size();++s) if (ways[s]) cout << "sum="<<s<<" cnt="<<ways[s]<<'\n';
+    }
+
+    // 9) String matching example
+    {
+        string s = "abacaba";
+        string t = "aba";
+        auto matches = string_match_shifts(s,t);
+        cout << "String matches (number of equal chars) per shift: ";
+        for (auto x: matches) cout << x << ' '; cout << '\n';
+        // full match positions are those where matches[pos]==t.size()
+    }
+
+    return 0;
+}
